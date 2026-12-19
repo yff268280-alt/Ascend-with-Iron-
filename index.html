@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0d10"><meta name="description" content="IRON TRACK PRO — training log and strength leaderboard">
+  <title>IRON TRACK PRO</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="brand">IRON <span>TRACK</span> PRO</div><div id="authStatus" class="muted">Not signed in</div></header>
+<main>
+<section class="hero"><p class="eyebrow">BUILT THROUGH CONSISTENCY</p><h1>Track your work.<br><span>Earn your rank.</span></h1><p class="muted">Your training history, strength progress and global standing.</p></section>
+<nav><button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="workouts">Workouts</button><button class="tab" data-tab="leaderboard">Leaderboard</button><button class="tab" data-tab="account">Account</button></nav>
+<section id="dashboard" class="panel"><div class="stats"><article><small>PLAYER RANK</small><strong id="rank">ROOKIE</strong></article><article><small>RANK POINTS</small><strong id="points">0</strong></article><article><small>WORKOUT LOGS</small><strong id="count">0</strong></article></div><h2>Recent training</h2><div id="recent" class="empty">No workouts logged yet.</div></section>
+<section id="workouts" class="panel hidden"><h2>Log a workout</h2><form id="workoutForm" class="stack"><label>Exercise<input id="exercise" required maxlength="60" placeholder="Bench Press"></label><div class="two"><label>Weight (kg)<input id="weight" type="number" min="0" step="0.5" required></label><label>Reps<input id="reps" type="number" min="1" max="100" required></label></div><button class="primary">Save workout</button></form><p class="muted tiny">Workout logs are stored on this device in this starter version.</p></section>
+<section id="leaderboard" class="panel hidden"><div class="heading"><h2>Global leaderboard</h2><button id="refreshBoard" class="secondary">Refresh</button></div><p class="muted">Rankings are based on rank points. Your account must be signed in to appear.</p><div id="board" class="empty">Connect Supabase and sign in to load rankings.</div></section>
+<section id="account" class="panel hidden"><h2>Player account</h2><form id="authForm" class="stack"><label>Email<input id="email" type="email" required autocomplete="email"></label><label>Password<input id="password" type="password" required minlength="8" autocomplete="current-password"></label><label>Player username<input id="username" maxlength="20" minlength="3" placeholder="IronPlayer"></label><label>Country<select id="country"><option value="DZ">Algeria</option><option value="FR">France</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="DE">Germany</option><option value="OTHER">Other</option></select></label><div class="two"><button class="primary" type="button" id="signup">Create account</button><button class="secondary" type="button" id="signin">Sign in</button></div><button class="secondary" type="button" id="signout">Sign out</button></form><p id="message" class="muted tiny">Set up config.js to connect your project.</p></section>
+</main><footer>IRON TRACK PRO <span>·</span> TRAIN SMART. PROGRESS HONESTLY.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>

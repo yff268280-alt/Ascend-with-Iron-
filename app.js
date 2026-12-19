@@ -1,0 +1,332 @@
+
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'itp_workouts_v1';
+
+  function readWorkouts() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.error('Could not read saved workouts:', error);
+      return [];
+    }
+  }
+
+  let workouts = readWorkouts();
+  let supabase = null;
+
+  const cfg = window.IRON_TRACK_CONFIG || {};
+  const configured =
+    typeof cfg.supabaseUrl === 'string' &&
+    cfg.supabaseUrl.startsWith('https://') &&
+    typeof cfg.supabasePublishableKey === 'string' &&
+    cfg.supabasePublishableKey.startsWith('sb_publishable_');
+
+  if (configured && window.supabase) {
+    try {
+      supabase = window.supabase.createClient(
+        cfg.supabaseUrl,
+        cfg.supabasePublishableKey
+      );
+    } catch (error) {
+      console.error('Supabase initialization failed:', error);
+    }
+  }
+
+  function rankFor(points) {
+    const p = Number(points) || 0;
+    if (p >= 50) return 'LEGEND';
+    if (p >= 35) return 'TITAN';
+    if (p >= 25) return 'DIAMOND';
+    if (p >= 17) return 'PLATINUM';
+    if (p >= 10) return 'GOLD';
+    if (p >= 5) return 'STEEL';
+    if (p >= 2) return 'IRON';
+    return 'ROOKIE';
+  }
+
+  function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
+  }
+
+  function setText(id, value) {
+    const element = $(id);
+    if (element) element.textContent = value;
+  }
+
+  function msg(message) {
+    setText('message', message);
+  }
+
+  function saveWorkouts() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(workouts));
+      return true;
+    } catch (error) {
+      console.error('Could not save workouts:', error);
+      msg('Storage is unavailable. Open the app from a web address to save workouts.');
+      return false;
+    }
+  }
+
+  function render() {
+    setText('count', workouts.length);
+
+    const recent = $('recent');
+    if (!recent) return;
+
+    recent.innerHTML = workouts.length
+      ? workouts.slice(0, 5).map((workout) => `
+          <div class="entry">
+            <span>${esc(workout.exercise)} · ${Number(workout.weight) || 0} kg × ${Number(workout.reps) || 0}</span>
+            <span class="muted">${workout.date ? new Date(workout.date).toLocaleDateString() : ''}</span>
+          </div>
+        `).join('')
+      : 'No workouts logged yet.';
+  }
+
+  function showTab(tabName, clickedButton) {
+    document.querySelectorAll('.tab').forEach((button) => {
+      button.classList.toggle('active', button === clickedButton);
+    });
+
+    document.querySelectorAll('.panel').forEach((panel) => {
+      panel.classList.add('hidden');
+    });
+
+    const panel = $(tabName);
+    if (panel) panel.classList.remove('hidden');
+
+    if (tabName === 'leaderboard') loadBoard();
+    if (tabName === 'account') authState();
+  }
+
+  document.querySelectorAll('.tab').forEach((button) => {
+    button.addEventListener('click', () => {
+      showTab(button.dataset.tab, button);
+    });
+  });
+
+  const workoutForm = $('workoutForm');
+  if (workoutForm) {
+    workoutForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+
+      const exercise = $('exercise')?.value.trim() || '';
+      const weight = Number($('weight')?.value);
+      const reps = Number($('reps')?.value);
+
+      if (!exercise || !Number.isFinite(weight) || weight < 0 ||
+          !Number.isFinite(reps) || reps < 1) {
+        msg('Enter a valid exercise, weight and rep count.');
+        return;
+      }
+
+      workouts.unshift({
+        exercise,
+        weight,
+        reps,
+        date: new Date().toISOString()
+      });
+
+      saveWorkouts();
+      workoutForm.reset();
+      render();
+      msg('Workout saved.');
+    });
+  }
+
+  async function authState() {
+    if (!supabase) {
+      setText('authStatus', 'Supabase not configured');
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      setText('authStatus', data.session ? 'Signed in' : 'Not signed in');
+    } catch (error) {
+      console.error('Could not check account status:', error);
+      setText('authStatus', 'Unable to check account');
+    }
+  }
+
+  const signupButton = $('signup');
+  if (signupButton) {
+    signupButton.addEventListener('click', async () => {
+      if (!supabase) {
+        msg('Add your Supabase URL and publishable key in config.js first.');
+        return;
+      }
+
+      const username = $('username')?.value.trim() || '';
+      const email = $('email')?.value.trim() || '';
+      const password = $('password')?.value || '';
+      const country = $('country')?.value || '';
+
+      if (username.length < 3) {
+        msg('Choose a username with at least 3 characters.');
+        return;
+      }
+
+      if (!email || !password) {
+        msg('Enter your email and password.');
+        return;
+      }
+
+      signupButton.disabled = true;
+
+      try {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              username,
+              country_code: country
+            }
+          }
+        });
+
+        if (error) throw error;
+
+        msg(data.session
+          ? 'Account created successfully.'
+          : 'Check your email to confirm your account.');
+
+        await authState();
+      } catch (error) {
+        msg(error.message || 'Sign-up failed.');
+      } finally {
+        signupButton.disabled = false;
+      }
+    });
+  }
+
+  const signinButton = $('signin');
+
+  if (signinButton) {
+    signinButton.addEventListener('click', async () => {
+      if (!supabase) {
+        msg('Configure Supabase first.');
+        return;
+      }
+
+      const email = $('email')?.value.trim() || '';
+      const password = $('password')?.value || '';
+
+      if (!email || !password) {
+        msg('Enter your email and password.');
+        return;
+      }
+
+      signinButton.disabled = true;
+
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
+
+        if (error) throw error;
+
+        msg('Signed in successfully.');
+        await authState();
+        await loadBoard();
+      } catch (error) {
+        msg(error.message || 'Sign-in failed.');
+      } finally {
+        signinButton.disabled = false;
+      }
+    });
+  }
+
+  const signoutButton = $('signout');
+
+  if (signoutButton) {
+    signoutButton.addEventListener('click', async () => {
+      if (!supabase) {
+        msg('Configure Supabase first.');
+        return;
+      }
+
+      try {
+        const { error } = await supabase.auth.signOut();
+
+        if (error) throw error;
+
+        msg('Signed out.');
+        await authState();
+      } catch (error) {
+        msg(error.message || 'Sign-out failed.');
+      }
+    });
+  }
+
+  async function loadBoard() {
+    const board = $('board');
+
+    if (!board) return;
+
+    if (!supabase) {
+      board.textContent =
+        'Add Supabase settings in config.js to load the live leaderboard.';
+      return;
+    }
+
+    board.textContent = 'Loading leaderboard...';
+
+    try {
+      const { data, error } = await supabase
+        .from('global_leaderboard')
+        .select('username,country_code,rank_points,player_rank,global_rank,country_rank')
+        .order('rank_points', { ascending: false })
+        .limit(100);
+
+      if (error) throw error;
+
+      if (!data || data.length === 0) {
+        board.textContent =
+          'No players yet. Be the first to join.';
+        return;
+      }
+
+      board.innerHTML = data.map((player) => `
+        <div class="player">
+          <span>
+            #${esc(player.global_rank ?? '—')} ·
+            ${esc(player.username)}
+            <small class="muted">${esc(player.country_code || '')}</small>
+          </span>
+          <span>
+            <strong>${esc(player.player_rank || rankFor(player.rank_points))}</strong>
+            · ${Number(player.rank_points) || 0} pts
+          </span>
+        </div>
+      `).join('');
+
+    } catch (error) {
+      console.error('Leaderboard load failed:', error);
+      board.textContent = error.message || 'Could not load leaderboard.';
+    }
+  }
+
+  const refreshButton = $('refreshBoard');
+
+  if (refreshButton) {
+    refreshButton.addEventListener('click', loadBoard);
+  }
+
+  render();
+  authState();
+})();
