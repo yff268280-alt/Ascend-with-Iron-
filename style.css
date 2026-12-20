@@ -62,3 +62,14 @@ align-items: flex-start;
 flex-direction: column;
 }
 }
+button,
+.tab,
+button *,
+.tab * {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+button:disabled {
+  cursor: not-allowed !important;
+}
