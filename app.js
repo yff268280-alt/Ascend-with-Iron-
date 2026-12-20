@@ -860,5 +860,85 @@
 
   async function loadBoard() {
     const board = $('board');
+if (!board) return;
 
+if (!supabase) {
+  board.textContent = 'Configure Supabase to load the leaderboard.';
+  return;
+}
+
+board.textContent = 'Loading leaderboard...';
+
+try {
+  const { data, error } = await supabase
+    .from('global_leaderboard')
+    .select('username,country_code,rank_points,player_rank,global_rank,country_rank')
+    .order('rank_points', { ascending: false })
+    .limit(100);
+
+  if (error) throw error;
+
+  if (!data || !data.length) {
+    board.textContent = 'No players yet. Be the first to join.';
+    return;
+  }
+
+  board.innerHTML = data.map((player) => {
+    const position = Number(player.global_rank);
+
+    let podiumClass = '';
+    let medal = '';
+
+    if (position === 1) {
+      podiumClass = 'podium-gold';
+      medal = '🥇';
+    } else if (position === 2) {
+      podiumClass = 'podium-silver';
+      medal = '🥈';
+    } else if (position === 3) {
+      podiumClass = 'podium-bronze';
+      medal = '🥉';
+    }
+
+    return `
+      <div class="player ${podiumClass}">
+        <span>
+          ${medal ? medal + ' ' : ''}
+          #${esc(player.global_rank ?? '—')} ·
+          ${esc(player.username)}
+          <small class="muted">
+            ${esc(player.country_code || '')}
+          </small>
+        </span>
+
+        <span>
+          <strong>
+            ${esc(player.player_rank || rankFor(player.rank_points))}
+          </strong>
+          · ${Number(player.rank_points) || 0} pts
+        </span>
+      </div>
+    `;
+  }).join('');
+
+} catch (error) {
+  console.error('Leaderboard failed:', error);
+  board.textContent = error.message || 'Could not load leaderboard.';
+}
+
+}
+
+const refreshButton = $('refreshBoard');
+
+if (refreshButton) {
+  refreshButton.addEventListener('click', loadBoard);
+}
+
+// INITIALIZE
+
+prepareLocalWorkouts();
+render();
+authState();
+
+})();
     
