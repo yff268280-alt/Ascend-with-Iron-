@@ -5,6 +5,14 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'itp_workouts_v1';
 
+  function makeId() {
+    if (window.crypto && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return 'workout_' + Date.now() + '_' +
+      Math.random().toString(36).slice(2, 10);
+  }
+
   function readWorkouts() {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
@@ -17,6 +25,7 @@
 
   let workouts = readWorkouts();
   let supabase = null;
+  let syncPromise = null;
 
   const cfg = window.IRON_TRACK_CONFIG || {};
   const configured =
@@ -78,6 +87,23 @@
     }
   }
 
+  // Give older local workouts a permanent sync ID.
+  function prepareLocalWorkouts() {
+    let changed = false;
+
+    workouts = workouts.map((workout) => {
+      if (workout.local_id) return workout;
+
+      changed = true;
+      return {
+        ...workout,
+        local_id: makeId()
+      };
+    });
+
+    if (changed) saveWorkouts();
+  }
+
   function render() {
     setText('count', workouts.length);
 
@@ -92,6 +118,92 @@
           </div>
         `).join('')
       : 'No workouts logged yet.';
+  }
+
+  // Upload local workouts and download cloud workouts.
+  async function syncWorkouts() {
+    if (!supabase) return;
+
+    if (syncPromise) return syncPromise;
+
+    syncPromise = (async () => {
+      try {
+        const { data: sessionData, error: sessionError } =
+          await supabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
+
+        const session = sessionData.session;
+        if (!session) return;
+
+        const userId = session.user.id;
+
+        prepareLocalWorkouts();
+
+        // Upload this device's workouts to the signed-in account.
+        if (workouts.length) {
+          const rows = workouts.map((workout) => ({
+            user_id: userId,
+            local_id: workout.local_id,
+            exercise: String(workout.exercise || ''),
+            weight: Number(workout.weight) || 0,
+            reps: Number(workout.reps) || 0,
+            performed_at: workout.date || new Date().toISOString()
+          }));
+
+          const { error: uploadError } = await supabase
+            .from('workouts')
+            .upsert(rows, {
+              onConflict: 'user_id,local_id'
+            });
+
+          if (uploadError) throw uploadError;
+        }
+
+        // Download all workouts belonging to this account.
+        const { data: cloudWorkouts, error: downloadError } =
+          await supabase
+            .from('workouts')
+            .select('local_id,exercise,weight,reps,performed_at')
+            .order('performed_at', { ascending: false });
+
+        if (downloadError) throw downloadError;
+
+        const merged = new Map();
+
+        workouts.forEach((workout) => {
+          merged.set(workout.local_id, workout);
+        });
+
+        (cloudWorkouts || []).forEach((workout) => {
+          merged.set(workout.local_id, {
+            local_id: workout.local_id,
+            exercise: workout.exercise,
+            weight: Number(workout.weight) || 0,
+            reps: Number(workout.reps) || 0,
+            date: workout.performed_at
+          });
+        });
+
+        workouts = Array.from(merged.values()).sort((a, b) =>
+          new Date(b.date || 0) - new Date(a.date || 0)
+        );
+
+        saveWorkouts();
+        render();
+
+        msg('Cloud sync completed successfully.');
+        console.log('ASCEND WITH IRON: workout sync completed.');
+
+      } catch (error) {
+        console.error('Workout sync failed:', error);
+        msg('Cloud sync failed: ' + (error.message || 'Unknown error'));
+      } finally {
+        syncPromise = null;
+      }
+    })();
+
+    return syncPromise;
   }
 
   function showTab(tabName, clickedButton) {
@@ -117,8 +229,9 @@
   });
 
   const workoutForm = $('workoutForm');
+
   if (workoutForm) {
-    workoutForm.addEventListener('submit', (event) => {
+    workoutForm.addEventListener('submit', async (event) => {
       event.preventDefault();
 
       const exercise = $('exercise')?.value.trim() || '';
@@ -126,12 +239,13 @@
       const reps = Number($('reps')?.value);
 
       if (!exercise || !Number.isFinite(weight) || weight < 0 ||
-          !Number.isFinite(reps) || reps < 1) {
+          !Number.isFinite(reps) || reps < 1 || !Number.isInteger(reps)) {
         msg('Enter a valid exercise, weight and rep count.');
         return;
       }
 
       workouts.unshift({
+        local_id: makeId(),
         exercise,
         weight,
         reps,
@@ -141,7 +255,13 @@
       saveWorkouts();
       workoutForm.reset();
       render();
-      msg('Workout saved.');
+
+      msg('Workout saved on this device.');
+
+      // Sync automatically if the player is signed in.
+      if (supabase) {
+        await syncWorkouts();
+      }
     });
   }
 
@@ -154,7 +274,13 @@
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
-      setText('authStatus', data.session ? 'Signed in' : 'Not signed in');
+
+      const signedIn = Boolean(data.session);
+      setText('authStatus', signedIn ? 'Signed in' : 'Not signed in');
+
+      if (signedIn) {
+        await syncWorkouts();
+      }
     } catch (error) {
       console.error('Could not check account status:', error);
       setText('authStatus', 'Unable to check account');
@@ -162,6 +288,7 @@
   }
 
   const signupButton = $('signup');
+
   if (signupButton) {
     signupButton.addEventListener('click', async () => {
       if (!supabase) {
@@ -205,6 +332,7 @@
           : 'Check your email to confirm your account.');
 
         await authState();
+
       } catch (error) {
         msg(error.message || 'Sign-up failed.');
       } finally {
@@ -243,6 +371,7 @@
         msg('Signed in successfully.');
         await authState();
         await loadBoard();
+
       } catch (error) {
         msg(error.message || 'Sign-in failed.');
       } finally {
@@ -265,8 +394,9 @@
 
         if (error) throw error;
 
+        setText('authStatus', 'Not signed in');
         msg('Signed out.');
-        await authState();
+
       } catch (error) {
         msg(error.message || 'Sign-out failed.');
       }
@@ -296,8 +426,7 @@
       if (error) throw error;
 
       if (!data || data.length === 0) {
-        board.textContent =
-          'No players yet. Be the first to join.';
+        board.textContent = 'No players yet. Be the first to join.';
         return;
       }
 
@@ -327,6 +456,8 @@
     refreshButton.addEventListener('click', loadBoard);
   }
 
+  prepareLocalWorkouts();
   render();
   authState();
+
 })();
