@@ -11,12 +11,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
 <header>
   <div class="brand">ASCEND <span>WITH IRON</span></div>
   <div id="authStatus" class="muted">Not signed in</div>
 </header>
 
 <main>
+
 <section class="hero">
   <p class="eyebrow">BUILT THROUGH CONSISTENCY</p>
   <h1>Track your work.<br><span>Earn your rank.</span></h1>
@@ -30,45 +32,193 @@
   <button class="tab" data-tab="account">Account</button>
 </nav>
 
+<!-- DASHBOARD -->
 <section id="dashboard" class="panel">
   <div class="stats">
-    <article><small>PLAYER RANK</small><strong id="rank">ROOKIE</strong></article>
-    <article><small>RANK POINTS</small><strong id="points">0</strong></article>
-    <article><small>WORKOUT LOGS</small><strong id="count">0</strong></article>
+    <article>
+      <small>PLAYER RANK</small>
+      <strong id="rank">ROOKIE</strong>
+    </article>
+    <article>
+      <small>RANK POINTS</small>
+      <strong id="points">0</strong>
+    </article>
+    <article>
+      <small>WORKOUT LOGS</small>
+      <strong id="count">0</strong>
+    </article>
   </div>
+
   <h2>Recent training</h2>
   <div id="recent" class="empty">No workouts logged yet.</div>
 </section>
 
+<!-- WORKOUTS -->
 <section id="workouts" class="panel hidden">
+
   <h2>Log a workout</h2>
+
   <form id="workoutForm" class="stack">
-    <label>Exercise<input id="exercise" required maxlength="60" placeholder="Bench Press"></label>
+
+    <label>
+      Exercise
+      <select id="exerciseSelect" required>
+        <option value="">Choose an exercise</option>
+
+        <optgroup label="Chest">
+          <option>Bench Press</option>
+          <option>Incline Bench Press</option>
+          <option>Decline Bench Press</option>
+          <option>Dumbbell Bench Press</option>
+          <option>Incline Dumbbell Press</option>
+          <option>Chest Fly</option>
+          <option>Cable Crossover</option>
+          <option>Chest Press Machine</option>
+          <option>Push-ups</option>
+        </optgroup>
+
+        <optgroup label="Back">
+          <option>Pull-ups</option>
+          <option>Lat Pulldown</option>
+          <option>Barbell Row</option>
+          <option>Dumbbell Row</option>
+          <option>Seated Cable Row</option>
+          <option>T-Bar Row</option>
+          <option>Deadlift</option>
+          <option>Straight Arm Pulldown</option>
+        </optgroup>
+
+        <optgroup label="Shoulders">
+          <option>Shoulder Press</option>
+          <option>Dumbbell Shoulder Press</option>
+          <option>Military Press</option>
+          <option>Lateral Raise</option>
+          <option>Front Raise</option>
+          <option>Rear Delt Fly</option>
+          <option>Face Pull</option>
+        </optgroup>
+
+        <optgroup label="Biceps">
+          <option>Barbell Curl</option>
+          <option>Dumbbell Curl</option>
+          <option>Hammer Curl</option>
+          <option>Preacher Curl</option>
+          <option>Concentration Curl</option>
+          <option>Cable Curl</option>
+        </optgroup>
+
+        <optgroup label="Triceps">
+          <option>Triceps Pushdown</option>
+          <option>Overhead Triceps Extension</option>
+          <option>Skull Crushers</option>
+          <option>Close Grip Bench Press</option>
+          <option>Dips</option>
+        </optgroup>
+
+        <optgroup label="Legs">
+          <option>Squat</option>
+          <option>Leg Press</option>
+          <option>Leg Extension</option>
+          <option>Leg Curl</option>
+          <option>Romanian Deadlift</option>
+          <option>Lunges</option>
+          <option>Bulgarian Split Squat</option>
+          <option>Calf Raise</option>
+          <option>Hip Thrust</option>
+        </optgroup>
+
+        <option value="OTHER">Other - Custom exercise</option>
+      </select>
+    </label>
+
+    <label id="customExerciseField" class="hidden">
+      Custom exercise name
+      <input
+        id="customExercise"
+        maxlength="60"
+        placeholder="Enter exercise name"
+      >
+    </label>
+
     <div class="two">
-      <label>Weight (kg)<input id="weight" type="number" min="0" step="0.5" required></label>
-      <label>Reps<input id="reps" type="number" min="1" max="100" required></label>
+      <label>
+        Weight (kg)
+        <input id="weight" type="number" min="0" step="0.5" required>
+      </label>
+
+      <label>
+        Reps
+        <input id="reps" type="number" min="1" max="100" step="1" required>
+      </label>
     </div>
-    <button class="primary">Save workout</button>
+
+    <button class="primary" type="submit">Save workout</button>
+
   </form>
-  <p class="muted tiny">Track every session. Build your legacy.</p>
+
+  <p class="muted tiny">
+    Track every session. Build your legacy.
+  </p>
+
+  <hr>
+
+  <h2>Training history</h2>
+
+  <div id="workoutHistory" class="empty">
+    No workouts logged yet.
+  </div>
+
 </section>
 
+<!-- LEADERBOARD -->
 <section id="leaderboard" class="panel hidden">
+
   <div class="heading">
     <h2>Global leaderboard</h2>
     <button id="refreshBoard" class="secondary">Refresh</button>
   </div>
-  <p class="muted">Rankings are based on rank points. Your account must be signed in to appear.</p>
-  <div id="board" class="empty">Connect Supabase and sign in to load rankings.</div>
+
+  <p class="muted">
+    Rankings are based on rank points.
+    Your account must be signed in to appear.
+  </p>
+
+  <div id="board" class="empty">
+    Connect Supabase and sign in to load rankings.
+  </div>
+
 </section>
 
+<!-- ACCOUNT -->
 <section id="account" class="panel hidden">
+
   <h2>Player account</h2>
+
   <form id="authForm" class="stack">
-    <label>Email<input id="email" type="email" required autocomplete="email"></label>
-    <label>Password<input id="password" type="password" required minlength="8" autocomplete="current-password"></label>
-    <label>Player username<input id="username" maxlength="20" minlength="3" placeholder="IronPlayer"></label>
-    <label>Country
+
+    <label>
+      Email
+      <input id="email" type="email" required autocomplete="email">
+    </label>
+
+    <label>
+      Password
+      <input
+        id="password"
+        type="password"
+        required
+        minlength="8"
+        autocomplete="current-password"
+      >
+    </label>
+
+    <label>
+      Player username
+      <input id="username" maxlength="20" minlength="3" placeholder="IronPlayer">
+    </label>
+
+    <label>
+      Country
       <select id="country">
         <option value="DZ">Algeria</option>
         <option value="FR">France</option>
@@ -79,20 +229,31 @@
         <option value="OTHER">Other</option>
       </select>
     </label>
+
     <div class="two">
       <button class="primary" type="button" id="signup">Create account</button>
       <button class="secondary" type="button" id="signin">Sign in</button>
     </div>
+
     <button class="secondary" type="button" id="signout">Sign out</button>
+
   </form>
-  <p id="message" class="muted tiny">Set up config.js to connect your project.</p>
+
+  <p id="message" class="muted tiny">
+    Set up config.js to connect your project.
+  </p>
+
 </section>
+
 </main>
 
-<footer>ASCEND WITH IRON <span>·</span> TRAIN SMART. PROGRESS HONESTLY.</footer>
+<footer>
+  ASCEND WITH IRON <span>·</span> TRAIN SMART. PROGRESS HONESTLY.
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+
 </body>
 </html>
