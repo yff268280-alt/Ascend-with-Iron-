@@ -5,6 +5,9 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'itp_workouts_v1';
 
+  const REDIRECT_URL =
+    'https://yff268280-alt.github.io/iron-track-pro/';
+
   function makeId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'workout_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
@@ -113,7 +116,6 @@
       : 'No workouts logged yet.';
   }
 
-  // Read the current user's profile and rank points.
   async function loadPlayerStats() {
     if (!supabase) return;
 
@@ -365,6 +367,7 @@
           email,
           password,
           options: {
+            emailRedirectTo: REDIRECT_URL,
             data: {
               username,
               country_code: country
