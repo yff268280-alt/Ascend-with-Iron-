@@ -59,8 +59,11 @@
     }
   }
 
+  // RANK SYSTEM
+
   function rankFor(points) {
     const p = Number(points) || 0;
+
     if (p >= 650) return 'LEGEND';
     if (p >= 450) return 'TITAN';
     if (p >= 300) return 'DIAMOND';
@@ -68,8 +71,11 @@
     if (p >= 100) return 'GOLD';
     if (p >= 50) return 'STEEL';
     if (p >= 20) return 'IRON';
+
     return 'ROOKIE';
   }
+
+  // HELPERS
 
   function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({
@@ -105,7 +111,7 @@
     try {
       localStorage.setItem(DELETED_KEY, JSON.stringify(deletedIds));
     } catch (error) {
-      console.error('Could not save deleted workout IDs:', error);
+      console.error(error);
     }
   }
 
@@ -136,8 +142,11 @@
     return data.session;
   }
 
+  // RENDER WORKOUT HISTORY
+
   function renderHistory() {
     const history = $('workoutHistory');
+
     if (!history) return;
 
     if (!workouts.length) {
@@ -270,16 +279,23 @@
       const session = await getSession();
 
       if (session) {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from('workouts')
           .update({
             weight: newWeight,
             reps: newReps
           })
           .eq('user_id', session.user.id)
-          .eq('local_id', localId);
+          .eq('local_id', localId)
+          .select('id');
 
         if (error) throw error;
+
+        // If the cloud record was not found,
+        // synchronization will create it safely.
+        if (!data || data.length === 0) {
+          await syncWorkouts();
+        }
       }
 
       msg('Workout updated successfully.');
@@ -322,6 +338,7 @@
           .eq('local_id', localId);
 
         if (error) throw error;
+
       } else if (!deletedIds.includes(localId)) {
         deletedIds.push(localId);
         saveDeletedIds();
@@ -346,7 +363,7 @@
     }
   }
 
-  // WORKOUT HISTORY BUTTONS
+  // HISTORY BUTTONS
 
   const history = $('workoutHistory');
 
@@ -429,6 +446,9 @@
   }
 
   // CLOUD SYNCHRONIZATION
+  // IMPORTANT:
+  // Existing records are updated using their database ID.
+  // New records are inserted only when no matching local_id exists.
 
   async function syncWorkouts() {
     if (!supabase) return;
@@ -444,7 +464,7 @@
 
         prepareLocalWorkouts();
 
-        // Remove previously deleted records from cloud.
+        // 1. Process deleted records first.
 
         for (const localId of deletedIds) {
           const { error } = await supabase
@@ -459,44 +479,116 @@
         deletedIds = [];
         saveDeletedIds();
 
-        // Upload local workouts.
+        // 2. Download existing cloud records.
 
-        if (workouts.length) {
-          const rows = workouts.map((workout) => ({
+        const { data: existingRows, error: existingError } =
+          await supabase
+            .from('workouts')
+            .select('id,local_id,exercise,weight,reps,performed_at,created_at')
+            .eq('user_id', userId)
+            .order('created_at', { ascending: true });
+
+        if (existingError) throw existingError;
+
+        // 3. Group cloud records by local_id.
+
+        const cloudMap = new Map();
+
+        (existingRows || []).forEach((row) => {
+          if (!row.local_id) return;
+
+          if (!cloudMap.has(row.local_id)) {
+            cloudMap.set(row.local_id, []);
+          }
+
+          cloudMap.get(row.local_id).push(row);
+        });
+
+        // 4. Remove duplicate cloud rows if they exist.
+
+        for (const [localId, rows] of cloudMap.entries()) {
+          if (rows.length <= 1) continue;
+
+          const extraIds = rows.slice(1).map((row) => row.id);
+
+          const { error } = await supabase
+            .from('workouts')
+            .delete()
+            .eq('user_id', userId)
+            .in('id', extraIds);
+
+          if (error) throw error;
+
+          cloudMap.set(localId, [rows[0]]);
+        }
+
+        // 5. Update existing records or insert new ones.
+
+        for (const workout of workouts) {
+          const localId = workout.local_id;
+
+          if (!localId) continue;
+
+          const row = {
             user_id: userId,
-            local_id: workout.local_id,
+            local_id: localId,
             exercise: String(workout.exercise || ''),
             weight: Number(workout.weight) || 0,
             reps: Number(workout.reps) || 0,
             performed_at: workout.date || new Date().toISOString()
-          }));
+          };
 
-          const { error } = await supabase
-            .from('workouts')
-            .upsert(rows, {
-              onConflict: 'user_id,local_id'
-            });
+          const existing = cloudMap.get(localId);
 
-          if (error) throw error;
+          if (existing && existing.length) {
+            // Update the exact database row.
+            const databaseId = existing[0].id;
+
+            const { error } = await supabase
+              .from('workouts')
+              .update({
+                exercise: row.exercise,
+                weight: row.weight,
+                reps: row.reps,
+                performed_at: row.performed_at
+              })
+              .eq('id', databaseId)
+              .eq('user_id', userId);
+
+            if (error) throw error;
+
+          } else {
+            // Insert only if this local workout is not in the cloud.
+            const { data, error } = await supabase
+              .from('workouts')
+              .insert(row)
+              .select('id,local_id,exercise,weight,reps,performed_at')
+              .single();
+
+            if (error) throw error;
+
+            cloudMap.set(localId, [data]);
+          }
         }
 
-        // Download cloud workouts.
+        // 6. Download the final cloud state.
 
         const { data: cloudWorkouts, error: downloadError } =
           await supabase
             .from('workouts')
             .select('local_id,exercise,weight,reps,performed_at')
+            .eq('user_id', userId)
             .order('performed_at', { ascending: false });
 
         if (downloadError) throw downloadError;
 
+        // 7. Rebuild local data from cloud records.
+
         const merged = new Map();
 
-        workouts.forEach((workout) => {
-          merged.set(workout.local_id, workout);
-        });
-
         (cloudWorkouts || []).forEach((workout) => {
+          if (!workout.local_id) return;
+
           merged.set(workout.local_id, {
             local_id: workout.local_id,
             exercise: workout.exercise,
@@ -518,6 +610,7 @@
       } catch (error) {
         console.error('Workout sync failed:', error);
         msg('Cloud sync failed: ' + error.message);
+
       } finally {
         syncPromise = null;
       }
@@ -767,83 +860,5 @@
 
   async function loadBoard() {
     const board = $('board');
-    if (!board) return;
 
-    if (!supabase) {
-      board.textContent = 'Configure Supabase to load the leaderboard.';
-      return;
-    }
-
-    board.textContent = 'Loading leaderboard...';
-
-    try {
-      const { data, error } = await supabase
-        .from('global_leaderboard')
-        .select('username,country_code,rank_points,player_rank,global_rank,country_rank')
-        .order('rank_points', { ascending: false })
-        .limit(100);
-
-      if (error) throw error;
-
-      if (!data || !data.length) {
-        board.textContent = 'No players yet. Be the first to join.';
-        return;
-      }
-
-      board.innerHTML = data.map((player) => {
-        const position = Number(player.global_rank);
-
-        let podiumClass = '';
-        let medal = '';
-
-        if (position === 1) {
-          podiumClass = 'podium-gold';
-          medal = '🥇';
-        } else if (position === 2) {
-          podiumClass = 'podium-silver';
-          medal = '🥈';
-        } else if (position === 3) {
-          podiumClass = 'podium-bronze';
-          medal = '🥉';
-        }
-
-        return `
-          <div class="player ${podiumClass}">
-            <span>
-              ${medal ? medal + ' ' : ''}
-              #${esc(player.global_rank ?? '—')} ·
-              ${esc(player.username)}
-              <small class="muted">
-                ${esc(player.country_code || '')}
-              </small>
-            </span>
-
-            <span>
-              <strong>
-                ${esc(player.player_rank || rankFor(player.rank_points))}
-              </strong>
-              · ${Number(player.rank_points) || 0} pts
-            </span>
-          </div>
-        `;
-      }).join('');
-
-    } catch (error) {
-      console.error('Leaderboard failed:', error);
-      board.textContent = error.message || 'Could not load leaderboard.';
-    }
-  }
-
-  const refreshButton = $('refreshBoard');
-
-  if (refreshButton) {
-    refreshButton.addEventListener('click', loadBoard);
-  }
-
-  // INITIALIZE
-
-  prepareLocalWorkouts();
-  render();
-  authState();
-
-})();
+    
