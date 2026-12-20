@@ -29,3 +29,36 @@
 .player.podium-bronze strong {
   color: #d39460;
 }
+
+.workout-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.workout-info {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.workout-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.workout-actions button {
+  padding: 8px 11px;
+  font-size: 12px;
+}
+
+@media(max-width:480px) {
+  .workout-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
