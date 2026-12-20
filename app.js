@@ -140,10 +140,6 @@
         .select('id, username, rank_points')
         .eq('id', userId);
 
-      console.log('CURRENT USER ID:', userId);
-      console.log('PROFILE DATA:', data);
-      console.log('PROFILE ERROR:', error);
-
       if (error) throw error;
 
       if (!data || data.length === 0) {
@@ -481,19 +477,38 @@
         return;
       }
 
-      board.innerHTML = data.map((player) => `
-        <div class="player">
-          <span>
-            #${esc(player.global_rank ?? '—')} ·
-            ${esc(player.username)}
-            <small class="muted">${esc(player.country_code || '')}</small>
-          </span>
-          <span>
-            <strong>${esc(player.player_rank || rankFor(player.rank_points))}</strong>
-            · ${Number(player.rank_points) || 0} pts
-          </span>
-        </div>
-      `).join('');
+      board.innerHTML = data.map((player) => {
+        const position = Number(player.global_rank);
+
+        let podiumClass = '';
+        let medal = '';
+
+        if (position === 1) {
+          podiumClass = 'podium-gold';
+          medal = '🥇';
+        } else if (position === 2) {
+          podiumClass = 'podium-silver';
+          medal = '🥈';
+        } else if (position === 3) {
+          podiumClass = 'podium-bronze';
+          medal = '🥉';
+        }
+
+        return `
+          <div class="player ${podiumClass}">
+            <span>
+              ${medal ? medal + ' ' : ''}
+              #${esc(player.global_rank ?? '—')} ·
+              ${esc(player.username)}
+              <small class="muted">${esc(player.country_code || '')}</small>
+            </span>
+            <span>
+              <strong>${esc(player.player_rank || rankFor(player.rank_points))}</strong>
+              · ${Number(player.rank_points) || 0} pts
+            </span>
+          </div>
+        `;
+      }).join('');
 
     } catch (error) {
       console.error('Leaderboard failed:', error);
