@@ -1,1 +1,10 @@
-{"name":"IRON TRACK PRO","short_name":"IRON TRACK","start_url":"./","display":"standalone","background_color":"#0b0d10","theme_color":"#0b0d10","description":"Training log and strength leaderboard"}
+
+{
+  "name": "ASCEND WITH IRON",
+  "short_name": "ASCEND",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "description": "ASCEND WITH IRON — Training log, strength progression and global leaderboard"
+}
