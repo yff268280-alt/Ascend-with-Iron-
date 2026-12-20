@@ -3,7 +3,9 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+
   const KEY = 'itp_workouts_v1';
+  const DELETED_KEY = 'itp_deleted_workouts_v1';
 
   const REDIRECT_URL =
     'https://yff268280-alt.github.io/iron-track-pro/';
@@ -18,12 +20,23 @@
       const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
       return Array.isArray(saved) ? saved : [];
     } catch (error) {
-      console.error('Could not read workouts:', error);
+      console.error(error);
+      return [];
+    }
+  }
+
+  function readDeletedIds() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
       return [];
     }
   }
 
   let workouts = readWorkouts();
+  let deletedIds = readDeletedIds();
+
   let supabase = null;
   let syncPromise = null;
 
@@ -88,44 +101,304 @@
     }
   }
 
+  function saveDeletedIds() {
+    try {
+      localStorage.setItem(DELETED_KEY, JSON.stringify(deletedIds));
+    } catch (error) {
+      console.error('Could not save deleted workout IDs:', error);
+    }
+  }
+
   function prepareLocalWorkouts() {
     let changed = false;
 
     workouts = workouts.map((workout) => {
       if (workout.local_id) return workout;
+
       changed = true;
-      return { ...workout, local_id: makeId() };
+
+      return {
+        ...workout,
+        local_id: makeId()
+      };
     });
 
     if (changed) saveWorkouts();
+  }
+
+  async function getSession() {
+    if (!supabase) return null;
+
+    const { data, error } = await supabase.auth.getSession();
+
+    if (error) throw error;
+
+    return data.session;
+  }
+
+  function renderHistory() {
+    const history = $('workoutHistory');
+    if (!history) return;
+
+    if (!workouts.length) {
+      history.className = 'empty';
+      history.textContent = 'No workouts logged yet.';
+      return;
+    }
+
+    history.className = '';
+
+    history.innerHTML = workouts.map((workout) => `
+      <div class="workout-card" data-id="${esc(workout.local_id)}">
+
+        <div class="workout-info">
+          <strong>${esc(workout.exercise)}</strong>
+
+          <div class="muted">
+            ${Number(workout.weight) || 0} kg ×
+            ${Number(workout.reps) || 0} reps
+          </div>
+
+          <small class="muted">
+            ${workout.date
+              ? new Date(workout.date).toLocaleDateString()
+              : ''}
+          </small>
+        </div>
+
+        <div class="workout-actions">
+          <button
+            type="button"
+            class="secondary"
+            data-action="edit"
+            data-id="${esc(workout.local_id)}">
+            Edit
+          </button>
+
+          <button
+            type="button"
+            class="secondary"
+            data-action="delete"
+            data-id="${esc(workout.local_id)}">
+            Delete
+          </button>
+        </div>
+
+      </div>
+    `).join('');
   }
 
   function render() {
     setText('count', workouts.length);
 
     const recent = $('recent');
-    if (!recent) return;
 
-    recent.innerHTML = workouts.length
-      ? workouts.slice(0, 5).map((workout) => `
-          <div class="entry">
-            <span>${esc(workout.exercise)} · ${Number(workout.weight) || 0} kg × ${Number(workout.reps) || 0}</span>
-            <span class="muted">${workout.date ? new Date(workout.date).toLocaleDateString() : ''}</span>
-          </div>
-        `).join('')
-      : 'No workouts logged yet.';
+    if (recent) {
+      recent.innerHTML = workouts.length
+        ? workouts.slice(0, 5).map((workout) => `
+            <div class="entry">
+              <span>
+                ${esc(workout.exercise)} ·
+                ${Number(workout.weight) || 0} kg ×
+                ${Number(workout.reps) || 0}
+              </span>
+
+              <span class="muted">
+                ${workout.date
+                  ? new Date(workout.date).toLocaleDateString()
+                  : ''}
+              </span>
+            </div>
+          `).join('')
+        : 'No workouts logged yet.';
+    }
+
+    renderHistory();
   }
+
+  // EDIT WORKOUT
+
+  async function editWorkout(localId) {
+    const workout = workouts.find(
+      (item) => item.local_id === localId
+    );
+
+    if (!workout) return;
+
+    const newWeightText = prompt(
+      'Enter new weight (kg):',
+      String(workout.weight)
+    );
+
+    if (newWeightText === null) return;
+
+    const newRepsText = prompt(
+      'Enter new reps:',
+      String(workout.reps)
+    );
+
+    if (newRepsText === null) return;
+
+    const newWeight = Number(newWeightText);
+    const newReps = Number(newRepsText);
+
+    if (
+      !Number.isFinite(newWeight) ||
+      newWeight < 0 ||
+      !Number.isFinite(newReps) ||
+      !Number.isInteger(newReps) ||
+      newReps < 1 ||
+      newReps > 100
+    ) {
+      msg('Enter valid weight and reps.');
+      return;
+    }
+
+    const oldWorkout = { ...workout };
+
+    workout.weight = newWeight;
+    workout.reps = newReps;
+
+    if (!saveWorkouts()) {
+      Object.assign(workout, oldWorkout);
+      return;
+    }
+
+    render();
+
+    try {
+      const session = await getSession();
+
+      if (session) {
+        const { error } = await supabase
+          .from('workouts')
+          .update({
+            weight: newWeight,
+            reps: newReps
+          })
+          .eq('user_id', session.user.id)
+          .eq('local_id', localId);
+
+        if (error) throw error;
+      }
+
+      msg('Workout updated successfully.');
+
+      if (session) {
+        await loadPlayerStats();
+      }
+
+    } catch (error) {
+      Object.assign(workout, oldWorkout);
+      saveWorkouts();
+      render();
+
+      console.error('Workout update failed:', error);
+      msg('Update failed: ' + error.message);
+    }
+  }
+
+  // DELETE WORKOUT
+
+  async function deleteWorkout(localId) {
+    const workout = workouts.find(
+      (item) => item.local_id === localId
+    );
+
+    if (!workout) return;
+
+    if (!confirm(
+      'Are you sure you want to delete this workout?'
+    )) return;
+
+    try {
+      const session = await getSession();
+
+      if (session) {
+        const { error } = await supabase
+          .from('workouts')
+          .delete()
+          .eq('user_id', session.user.id)
+          .eq('local_id', localId);
+
+        if (error) throw error;
+      } else if (!deletedIds.includes(localId)) {
+        deletedIds.push(localId);
+        saveDeletedIds();
+      }
+
+      workouts = workouts.filter(
+        (item) => item.local_id !== localId
+      );
+
+      saveWorkouts();
+      render();
+
+      msg('Workout deleted successfully.');
+
+      if (session) {
+        await loadPlayerStats();
+      }
+
+    } catch (error) {
+      console.error('Workout deletion failed:', error);
+      msg('Delete failed: ' + error.message);
+    }
+  }
+
+  // WORKOUT HISTORY BUTTONS
+
+  const history = $('workoutHistory');
+
+  if (history) {
+    history.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-action]');
+
+      if (!button) return;
+
+      const localId = button.dataset.id;
+      const action = button.dataset.action;
+
+      if (action === 'edit') {
+        await editWorkout(localId);
+      }
+
+      if (action === 'delete') {
+        await deleteWorkout(localId);
+      }
+    });
+  }
+
+  // CUSTOM EXERCISE
+
+  const exerciseSelect = $('exerciseSelect');
+  const customField = $('customExerciseField');
+  const customInput = $('customExercise');
+
+  function updateCustomExercise() {
+    if (!exerciseSelect || !customField) return;
+
+    const custom = exerciseSelect.value === 'OTHER';
+
+    customField.classList.toggle('hidden', !custom);
+
+    if (customInput) {
+      customInput.required = custom;
+    }
+  }
+
+  if (exerciseSelect) {
+    exerciseSelect.addEventListener('change', updateCustomExercise);
+    updateCustomExercise();
+  }
+
+  // PLAYER STATS
 
   async function loadPlayerStats() {
     if (!supabase) return;
 
     try {
-      const { data: sessionData, error: sessionError } =
-        await supabase.auth.getSession();
-
-      if (sessionError) throw sessionError;
-
-      const session = sessionData.session;
+      const session = await getSession();
 
       if (!session) {
         setText('rank', 'ROOKIE');
@@ -133,16 +406,14 @@
         return;
       }
 
-      const userId = session.user.id;
-
       const { data, error } = await supabase
         .from('profiles')
         .select('id, username, rank_points')
-        .eq('id', userId);
+        .eq('id', session.user.id);
 
       if (error) throw error;
 
-      if (!data || data.length === 0) {
+      if (!data || !data.length) {
         throw new Error('No profile found for the signed-in user.');
       }
 
@@ -157,23 +428,38 @@
     }
   }
 
+  // CLOUD SYNCHRONIZATION
+
   async function syncWorkouts() {
     if (!supabase) return;
     if (syncPromise) return syncPromise;
 
     syncPromise = (async () => {
       try {
-        const { data: sessionData, error: sessionError } =
-          await supabase.auth.getSession();
+        const session = await getSession();
 
-        if (sessionError) throw sessionError;
-
-        const session = sessionData.session;
         if (!session) return;
 
         const userId = session.user.id;
 
         prepareLocalWorkouts();
+
+        // Remove previously deleted records from cloud.
+
+        for (const localId of deletedIds) {
+          const { error } = await supabase
+            .from('workouts')
+            .delete()
+            .eq('user_id', userId)
+            .eq('local_id', localId);
+
+          if (error) throw error;
+        }
+
+        deletedIds = [];
+        saveDeletedIds();
+
+        // Upload local workouts.
 
         if (workouts.length) {
           const rows = workouts.map((workout) => ({
@@ -185,14 +471,16 @@
             performed_at: workout.date || new Date().toISOString()
           }));
 
-          const { error: uploadError } = await supabase
+          const { error } = await supabase
             .from('workouts')
             .upsert(rows, {
               onConflict: 'user_id,local_id'
             });
 
-          if (uploadError) throw uploadError;
+          if (error) throw error;
         }
+
+        // Download cloud workouts.
 
         const { data: cloudWorkouts, error: downloadError } =
           await supabase
@@ -238,6 +526,8 @@
     return syncPromise;
   }
 
+  // NAVIGATION
+
   function showTab(tabName, clickedButton) {
     document.querySelectorAll('.tab').forEach((button) => {
       button.classList.toggle('active', button === clickedButton);
@@ -248,6 +538,7 @@
     });
 
     const panel = $(tabName);
+
     if (panel) panel.classList.remove('hidden');
 
     if (tabName === 'leaderboard') loadBoard();
@@ -260,13 +551,20 @@
     });
   });
 
+  // ADD WORKOUT
+
   const workoutForm = $('workoutForm');
 
   if (workoutForm) {
     workoutForm.addEventListener('submit', async (event) => {
       event.preventDefault();
 
-      const exercise = $('exercise')?.value.trim() || '';
+      const selectedExercise = exerciseSelect?.value || '';
+
+      const exercise = selectedExercise === 'OTHER'
+        ? customInput?.value.trim() || ''
+        : selectedExercise;
+
       const weight = Number($('weight')?.value);
       const reps = Number($('reps')?.value);
 
@@ -275,8 +573,9 @@
         !Number.isFinite(weight) ||
         weight < 0 ||
         !Number.isFinite(reps) ||
+        !Number.isInteger(reps) ||
         reps < 1 ||
-        !Number.isInteger(reps)
+        reps > 100
       ) {
         msg('Enter a valid exercise, weight and rep count.');
         return;
@@ -290,8 +589,10 @@
         date: new Date().toISOString()
       });
 
-      saveWorkouts();
+      if (!saveWorkouts()) return;
+
       workoutForm.reset();
+      updateCustomExercise();
       render();
 
       msg('Workout saved on this device.');
@@ -303,6 +604,8 @@
     });
   }
 
+  // AUTH STATE
+
   async function authState() {
     if (!supabase) {
       setText('authStatus', 'Supabase not configured');
@@ -310,13 +613,14 @@
     }
 
     try {
-      const { data, error } = await supabase.auth.getSession();
+      const session = await getSession();
 
-      if (error) throw error;
+      const signedIn = Boolean(session);
 
-      const signedIn = Boolean(data.session);
-
-      setText('authStatus', signedIn ? 'Signed in' : 'Not signed in');
+      setText(
+        'authStatus',
+        signedIn ? 'Signed in' : 'Not signed in'
+      );
 
       if (signedIn) {
         await syncWorkouts();
@@ -331,6 +635,8 @@
       setText('authStatus', 'Unable to check account');
     }
   }
+
+  // SIGN UP
 
   const signupButton = $('signup');
 
@@ -387,6 +693,8 @@
     });
   }
 
+  // SIGN IN
+
   const signinButton = $('signin');
 
   if (signinButton) {
@@ -427,6 +735,8 @@
     });
   }
 
+  // SIGN OUT
+
   const signoutButton = $('signout');
 
   if (signoutButton) {
@@ -438,6 +748,7 @@
 
       try {
         const { error } = await supabase.auth.signOut();
+
         if (error) throw error;
 
         setText('authStatus', 'Not signed in');
@@ -451,6 +762,8 @@
       }
     });
   }
+
+  // GLOBAL LEADERBOARD
 
   async function loadBoard() {
     const board = $('board');
@@ -472,7 +785,7 @@
 
       if (error) throw error;
 
-      if (!data || data.length === 0) {
+      if (!data || !data.length) {
         board.textContent = 'No players yet. Be the first to join.';
         return;
       }
@@ -500,10 +813,15 @@
               ${medal ? medal + ' ' : ''}
               #${esc(player.global_rank ?? '—')} ·
               ${esc(player.username)}
-              <small class="muted">${esc(player.country_code || '')}</small>
+              <small class="muted">
+                ${esc(player.country_code || '')}
+              </small>
             </span>
+
             <span>
-              <strong>${esc(player.player_rank || rankFor(player.rank_points))}</strong>
+              <strong>
+                ${esc(player.player_rank || rankFor(player.rank_points))}
+              </strong>
               · ${Number(player.rank_points) || 0} pts
             </span>
           </div>
@@ -517,9 +835,12 @@
   }
 
   const refreshButton = $('refreshBoard');
+
   if (refreshButton) {
     refreshButton.addEventListener('click', loadBoard);
   }
+
+  // INITIALIZE
 
   prepareLocalWorkouts();
   render();
