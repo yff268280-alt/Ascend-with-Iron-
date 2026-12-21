@@ -831,7 +831,7 @@
 
         // 7. Rebuild local data from cloud records.
 
-        constmerged = new Map();
+        const merged = new Map();
 
         (cloudWorkouts || []).forEach((workout) => {
           if (!workout.local_id) return;
