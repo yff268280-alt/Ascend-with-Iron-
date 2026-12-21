@@ -737,3 +737,179 @@ nav button:hover,
     gap: 9px;
   }
 }
+
+/* =================================
+   PREMIUM ACHIEVEMENTS DESIGN
+================================= */
+
+#profileAchievements {
+  padding: 20px;
+  background: #101317;
+  border: 1px solid #252c35;
+  border-radius: 18px;
+}
+
+#profileAchievements > h3 {
+  color: #d6ff35;
+  font-size: 20px;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+}
+
+#profileAchievements .achievement-summary {
+  color: #929ba7;
+  font-size: 16px;
+  margin-bottom: 22px;
+}
+
+#profileAchievements .achievement-summary strong {
+  color: #d6ff35;
+  font-size: 27px;
+}
+
+#profileAchievements .achievement-list {
+  display: flex !important;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#profileAchievements .achievement-item {
+  display: grid !important;
+  grid-template-columns: 100px minmax(0, 1fr) 55px;
+  align-items: center;
+  gap: 15px;
+  min-height: 145px;
+  padding: 16px;
+  border-radius: 20px;
+  box-sizing: border-box;
+  transition: all 0.25s ease;
+}
+
+/* UNLOCKED */
+
+#profileAchievements .achievement-item.unlocked {
+  opacity: 1 !important;
+  filter: none !important;
+  background: linear-gradient(110deg, #19220d, #101610);
+  border: 2px solid #d6ff35 !important;
+  box-shadow:
+    0 0 12px #d6ff3530,
+    inset 0 0 18px #d6ff3510;
+}
+
+#profileAchievements .achievement-item.unlocked .achievement-icon {
+  font-size: 53px;
+  filter: none;
+}
+
+#profileAchievements .achievement-item.unlocked strong {
+  color: #d6ff35 !important;
+}
+
+#profileAchievements .achievement-item.unlocked .achievement-progress {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 6px 15px;
+  border-radius: 30px;
+  background: #d6ff35;
+  color: #101317;
+  font-weight: 900;
+}
+
+#profileAchievements .achievement-item.unlocked .achievement-status {
+  color: #d6ff35;
+  font-size: 32px;
+  font-weight: 900;
+  text-align: center;
+  border-left: 1px solid #d6ff3550;
+  padding-left: 12px;
+}
+
+/* LOCKED */
+
+#profileAchievements .achievement-item.locked {
+  opacity: 0.55 !important;
+  filter: grayscale(1) !important;
+  background: linear-gradient(110deg, #171a1e, #101216);
+  border: 1px solid #41464d !important;
+  box-shadow: none;
+}
+
+#profileAchievements .achievement-item.locked .achievement-icon {
+  font-size: 45px;
+  filter: grayscale(1);
+}
+
+#profileAchievements .achievement-content {
+  min-width: 0;
+}
+
+#profileAchievements .achievement-content strong {
+  display: block;
+  color: #d0d4da;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+
+#profileAchievements .achievement-content p {
+  color: #929ba7;
+  font-size: 13px;
+  margin: 7px 0;
+  line-height: 1.5;
+}
+
+#profileAchievements .achievement-progress {
+  display: inline-block;
+  color: #aeb4bc;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+#profileAchievements .achievement-status {
+  text-align: center;
+  border-left: 1px solid #41464d;
+  padding-left: 12px;
+  font-size: 24px;
+}
+
+/* MOBILE */
+
+@media (max-width: 480px) {
+  #profileAchievements {
+    padding: 13px;
+  }
+
+  #profileAchievements .achievement-item {
+    grid-template-columns: 60px minmax(0, 1fr) 35px;
+    gap: 9px;
+    min-height: 120px;
+    padding: 12px 9px;
+    border-radius: 15px;
+  }
+
+  #profileAchievements .achievement-item.unlocked .achievement-icon {
+    font-size: 38px;
+  }
+
+  #profileAchievements .achievement-item.locked .achievement-icon {
+    font-size: 34px;
+  }
+
+  #profileAchievements .achievement-content strong {
+    font-size: 12px;
+  }
+
+  #profileAchievements .achievement-content p {
+    font-size: 11px;
+  }
+
+  #profileAchievements .achievement-item.unlocked .achievement-status {
+    font-size: 25px;
+    padding-left: 7px;
+  }
+
+  #profileAchievements .achievement-item.locked .achievement-status {
+    font-size: 19px;
+    padding-left: 7px;
+  }
+}
