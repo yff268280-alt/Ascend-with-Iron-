@@ -311,34 +311,82 @@
     `).join('');
   }
 
-  function render() {
-    setText('count', workouts.length);
-    setText('profileWorkouts', workouts.length);
 
-    const recent = $('recent');
+function render() {
+  setText('count', workouts.length);
+  setText('profileWorkouts', workouts.length);
 
-    if (recent) {
-      recent.innerHTML = workouts.length
-        ? workouts.slice(0, 5).map((workout) => `
-            <div class="entry">
-              <span>
-                ${esc(workout.exercise)} ·
-                ${Number(workout.weight) || 0} kg ×
-                ${Number(workout.reps) || 0}
-              </span>
+  const recent = $('recent');
 
-              <span class="muted">
-                ${workout.date
-                  ? new Date(workout.date).toLocaleDateString()
-                  : ''}
-              </span>
-            </div>
-          `).join('')
-        : 'No workouts logged yet.';
-    }
+  if (recent) {
+    recent.innerHTML = workouts.length
+      ? workouts.slice(0, 5).map((workout) => `
+          <div class="entry">
+            <span>
+              ${esc(workout.exercise)} ·
+              ${Number(workout.weight) || 0} kg ×
+              ${Number(workout.reps) || 0}
+            </span>
 
-    renderHistory();
+            <span class="muted">
+              ${workout.date
+                ? new Date(workout.date).toLocaleDateString()
+                : ''}
+            </span>
+          </div>
+        `).join('')
+      : 'No workouts logged yet.';
   }
+
+  // ANALYTICS SUMMARY
+  const exerciseNames = new Set();
+  let totalVolume = 0;
+  let personalRecords = 0;
+
+  const bestLifts = new Map();
+
+  const chronologicalWorkouts = [...workouts].sort((a, b) => {
+    return new Date(a.date || 0) - new Date(b.date || 0);
+  });
+
+  chronologicalWorkouts.forEach((workout) => {
+    const exercise = String(workout.exercise || '')
+      .trim()
+      .toLowerCase();
+
+    if (!exercise) return;
+
+    exerciseNames.add(exercise);
+
+    const weight = Number(workout.weight) || 0;
+    const reps = Number(workout.reps) || 0;
+
+    totalVolume += weight * reps;
+
+    if (weight <= 0 || reps <= 0) return;
+
+    const estimatedStrength = weight * (1 + reps / 30);
+    const previousBest = bestLifts.get(exercise) || 0;
+
+    if (estimatedStrength > previousBest) {
+      if (previousBest > 0) {
+        personalRecords++;
+      }
+
+      bestLifts.set(exercise, estimatedStrength);
+    }
+  });
+
+  setText('analyticsExercises', exerciseNames.size);
+  setText('analyticsRecords', personalRecords);
+  setText(
+    'analyticsVolume',
+    Math.round(totalVolume).toLocaleString()
+  );
+
+  renderHistory();
+}
+
 
 
   // PROFILE DISPLAY
