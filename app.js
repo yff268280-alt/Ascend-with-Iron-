@@ -342,41 +342,55 @@
 
   // ACHIEVEMENTS SYSTEM
 
-  function renderAchievements() {
-    const container = $('profileAchievements');
-    if (!container) return;
+  
+function renderAchievements() {
+  const container = $('profileAchievements');
+  if (!container) return;
 
-    const achievements = [
-      { name: 'FIRST STEP', description: 'Log your first workout.', target: 1, icon: '🥉' },
-      { name: 'DEDICATED', description: 'Log 10 workouts.', target: 10, icon: '🥈' },
-      { name: 'IRON MIND', description: 'Log 25 workouts.', target: 25, icon: '🥇' },
-      { name: 'UNSTOPPABLE', description: 'Log 50 workouts.', target: 50, icon: '💎' },
-      { name: 'LEGENDARY', description: 'Log 100 workouts.', target: 100, icon: '🏆' }
-    ];
+  const achievements = [
+    { name: 'FIRST STEP', description: 'Log your first workout.', target: 1, icon: '🏅' },
+    { name: 'DEDICATED', description: 'Log 10 workouts.', target: 10, icon: '🏋️' },
+    { name: 'IRON MIND', description: 'Log 25 workouts.', target: 25, icon: '💪' },
+    { name: 'UNSTOPPABLE', description: 'Log 50 workouts.', target: 50, icon: '💎' },
+    { name: 'LEGENDARY', description: 'Log 100 workouts.', target: 100, icon: '🏆' }
+  ];
 
-    const total = workouts.length;
+  const total = workouts.length;
+  const unlocked = achievements.filter(a => total >= a.target).length;
 
-    container.innerHTML = `
-      <h3>ACHIEVEMENTS</h3>
-      <p>${achievements.filter(a => total >= a.target).length} / ${achievements.length} Unlocked</p>
-      <div class="achievement-list">
-        ${achievements.map(a => {
-          const unlocked = total >= a.target;
+  container.innerHTML = `
+    <h3>ACHIEVEMENTS</h3>
+    <p class="achievement-summary">
+      <strong>${unlocked}</strong> / 5 Unlocked
+    </p>
 
-          return `
-            <div class="achievement-item ${unlocked ? 'unlocked' : 'locked'}">
-              <span class="achievement-icon">${a.icon}</span>
-              <div>
-                <strong>${a.name}</strong>
-                <p>${a.description}</p>
-              </div>
-              <span>${unlocked ? '✓' : a.target}</span>
+    <div class="achievement-list">
+      ${achievements.map(a => {
+        const done = total >= a.target;
+
+        return `
+          <div class="achievement-item ${done ? 'unlocked' : 'locked'}">
+            <span class="achievement-icon">${a.icon}</span>
+
+            <div class="achievement-content">
+              <strong>${a.name}</strong>
+              <p>${a.description}</p>
+              <span class="achievement-progress">
+                ${Math.min(total, a.target)} / ${a.target}
+              </span>
             </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-  }
+
+            <span class="achievement-status">
+              ${done ? '✓' : '🔒'}
+            </span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+
 
   // PROFILE DISPLAY
 
