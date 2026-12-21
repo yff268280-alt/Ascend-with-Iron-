@@ -36,9 +36,9 @@
 
   let workouts = readWorkouts();
   let deletedIds = readDeletedIds();
-
   let supabase = null;
   let syncPromise = null;
+  let playerProfile = null;
 
   const cfg = window.IRON_TRACK_CONFIG || {};
 
@@ -94,6 +94,8 @@
 
   function msg(message) {
     setText('message', message);
+    setText('settingsMessage', message);
+    setText('profileMessage', message);
   }
 
   function saveWorkouts() {
@@ -141,6 +143,118 @@
 
     return data.session;
   }
+
+  // WEEKLY PROFILE CHANGE COUNTER
+
+  function getCurrentWeekStart() {
+    const now = new Date();
+    const day = now.getDay();
+    const difference = day === 0 ? 6 : day - 1;
+
+    now.setDate(now.getDate() - difference);
+    now.setHours(0, 0, 0, 0);
+
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const date = String(now.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${date}`;
+  }
+
+  function getNextMonday() {
+    const now = new Date();
+    const day = now.getDay();
+    const daysUntilMonday = day === 0 ? 1 : 8 - day;
+
+    now.setDate(now.getDate() + daysUntilMonday);
+    now.setHours(0, 0, 0, 0);
+
+    return now.toLocaleDateString();
+  }
+
+  function updateProfileCounter() {
+    if (!playerProfile) return;
+
+    const currentWeek = getCurrentWeekStart();
+
+    const used = playerProfile.profile_change_week === currentWeek
+      ? Number(playerProfile.profile_changes_used) || 0
+      : 0;
+
+    const remaining = Math.max(0, 2 - used);
+
+    setText('profileChangesRemaining', `${remaining} / 2`);
+    setText('profileChangesReset', `Resets on ${getNextMonday()}`);
+  }
+
+  // AUTH NAVIGATION
+
+  function updateNavigation(signedIn) {
+    document.querySelectorAll('.guest-only').forEach((element) => {
+      element.classList.toggle('hidden', signedIn);
+    });
+
+    document.querySelectorAll('.signed-in-only').forEach((element) => {
+      element.classList.toggle('hidden', !signedIn);
+    });
+
+    if ($('account')) {
+      $('account').classList.toggle('hidden', signedIn);
+    }
+
+    if (signedIn) {
+      const activePanel = document.querySelector('.panel:not(.hidden)');
+
+      if (!activePanel || activePanel.id === 'account') {
+        showTab('dashboard');
+      }
+    } else {
+      showTab('account');
+    }
+  }
+
+  function showTab(tabName, clickedButton) {
+    const sessionRequired = [
+      'dashboard',
+      'workouts',
+      'leaderboard',
+      'profile',
+      'settings'
+    ];
+
+    const accountPanel = $('account');
+
+    if (sessionRequired.includes(tabName) && accountPanel &&
+        !accountPanel.classList.contains('hidden')) {
+      return;
+    }
+
+    document.querySelectorAll('.tab').forEach((button) => {
+      button.classList.toggle(
+        'active',
+        button === clickedButton || button.dataset.tab === tabName
+      );
+    });
+
+    document.querySelectorAll('.panel').forEach((panel) => {
+      panel.classList.add('hidden');
+    });
+
+    const panel = $(tabName);
+
+    if (panel) panel.classList.remove('hidden');
+
+    if (tabName === 'leaderboard') loadBoard();
+    if (tabName === 'profile') loadPlayerStats();
+    if (tabName === 'settings') loadPlayerStats();
+    if (tabName === 'account') authState();
+  }
+
+  document.querySelectorAll('.tab').forEach((button) => {
+    button.addEventListener('click', () => {
+      showTab(button.dataset.tab, button);
+    });
+  });
 
   // RENDER WORKOUT HISTORY
 
@@ -199,6 +313,7 @@
 
   function render() {
     setText('count', workouts.length);
+    setText('profileWorkouts', workouts.length);
 
     const recent = $('recent');
 
@@ -223,6 +338,31 @@
     }
 
     renderHistory();
+  }
+
+  // PROFILE DISPLAY
+
+  function renderProfile() {
+    if (!playerProfile) return;
+
+    const points = Number(playerProfile.rank_points) || 0;
+    const rank = rankFor(points);
+
+    setText('profileName', playerProfile.username || 'Player');
+    setText('profileCountry', playerProfile.country_code || 'Not set');
+    setText('profileRank', rank);
+    setText('profilePoints', points);
+    setText('profileWorkouts', workouts.length);
+
+    if ($('settingsUsername')) {
+      $('settingsUsername').value = playerProfile.username || '';
+    }
+
+    if ($('settingsCountry')) {
+      $('settingsCountry').value = playerProfile.country_code || '';
+    }
+
+    updateProfileCounter();
   }
 
   // EDIT WORKOUT
@@ -291,8 +431,6 @@
 
         if (error) throw error;
 
-        // If the cloud record was not found,
-        // synchronization will create it safely.
         if (!data || data.length === 0) {
           await syncWorkouts();
         }
@@ -409,7 +547,7 @@
     updateCustomExercise();
   }
 
-  // PLAYER STATS
+  // PLAYER STATS AND PROFILE
 
   async function loadPlayerStats() {
     if (!supabase) return;
@@ -418,6 +556,7 @@
       const session = await getSession();
 
       if (!session) {
+        playerProfile = null;
         setText('rank', 'ROOKIE');
         setText('points', '0');
         return;
@@ -425,19 +564,31 @@
 
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, rank_points')
-        .eq('id', session.user.id);
+        .select(`
+          id,
+          username,
+          country_code,
+          rank_points,
+          profile_change_week,
+          profile_changes_used
+        `)
+        .eq('id', session.user.id)
+        .maybeSingle();
 
       if (error) throw error;
 
-      if (!data || !data.length) {
+      if (!data) {
         throw new Error('No profile found for the signed-in user.');
       }
 
-      const points = Number(data[0].rank_points) || 0;
+      playerProfile = data;
+
+      const points = Number(data.rank_points) || 0;
 
       setText('points', points);
       setText('rank', rankFor(points));
+
+      renderProfile();
 
     } catch (error) {
       console.error('Player stats failed:', error);
@@ -445,10 +596,108 @@
     }
   }
 
+  // SAVE PROFILE SETTINGS
+
+  const profileSettingsForm = $('profileSettingsForm');
+
+  if (profileSettingsForm) {
+    profileSettingsForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      if (!supabase) {
+        setText('settingsMessage', 'Supabase is not configured.');
+        return;
+      }
+
+      const session = await getSession();
+
+      if (!session) {
+        setText('settingsMessage', 'Please sign in first.');
+        return;
+      }
+
+      const username = $('settingsUsername')?.value.trim() || '';
+      const country = $('settingsCountry')?.value || '';
+
+      if (username.length < 3) {
+        setText(
+          'settingsMessage',
+          'Username must contain at least 3 characters.'
+        );
+        return;
+      }
+
+      if (!playerProfile) {
+        await loadPlayerStats();
+      }
+
+      if (!playerProfile) {
+        setText('settingsMessage', 'Could not load your profile.');
+        return;
+      }
+
+      const usernameChanged = username !== (playerProfile.username || '');
+      const countryChanged = country !== (playerProfile.country_code || '');
+
+      if (!usernameChanged && !countryChanged) {
+        setText('settingsMessage', 'No changes to save.');
+        return;
+      }
+
+      const saveButton = $('saveProfile');
+
+      if (saveButton) saveButton.disabled = true;
+
+      setText('settingsMessage', 'Saving profile...');
+
+      try {
+        const { error } = await supabase
+          .from('profiles')
+          .update({
+            username,
+            country_code: country
+          })
+          .eq('id', session.user.id);
+
+        if (error) throw error;
+
+        await loadPlayerStats();
+
+        setText('settingsMessage', 'Profile updated successfully.');
+
+      } catch (error) {
+        console.error('Profile update failed:', error);
+
+        const errorMessage = error.message || 'Profile update failed.';
+
+        if (errorMessage.includes('Weekly profile change limit reached')) {
+          setText(
+            'settingsMessage',
+            'Weekly limit reached. You can change your profile again next week.'
+          );
+        } else {
+          setText('settingsMessage', errorMessage);
+        }
+
+        await loadPlayerStats();
+
+      } finally {
+        if (saveButton) saveButton.disabled = false;
+      }
+    });
+  }
+
+  // PROFILE TO SETTINGS BUTTON
+
+  const profileSettingsButton = $('profileSettingsButton');
+
+  if (profileSettingsButton) {
+    profileSettingsButton.addEventListener('click', () => {
+      showTab('settings');
+    });
+  }
+
   // CLOUD SYNCHRONIZATION
-  // IMPORTANT:
-  // Existing records are updated using their database ID.
-  // New records are inserted only when no matching local_id exists.
 
   async function syncWorkouts() {
     if (!supabase) return;
@@ -541,7 +790,6 @@
           const existing = cloudMap.get(localId);
 
           if (existing && existing.length) {
-            // Update the exact database row.
             const databaseId = existing[0].id;
 
             const { error } = await supabase
@@ -558,7 +806,6 @@
             if (error) throw error;
 
           } else {
-            // Insert only if this local workout is not in the cloud.
             const { data, error } = await supabase
               .from('workouts')
               .insert(row)
@@ -584,7 +831,7 @@
 
         // 7. Rebuild local data from cloud records.
 
-        const merged = new Map();
+        constmerged = new Map();
 
         (cloudWorkouts || []).forEach((workout) => {
           if (!workout.local_id) return;
@@ -619,31 +866,6 @@
     return syncPromise;
   }
 
-  // NAVIGATION
-
-  function showTab(tabName, clickedButton) {
-    document.querySelectorAll('.tab').forEach((button) => {
-      button.classList.toggle('active', button === clickedButton);
-    });
-
-    document.querySelectorAll('.panel').forEach((panel) => {
-      panel.classList.add('hidden');
-    });
-
-    const panel = $(tabName);
-
-    if (panel) panel.classList.remove('hidden');
-
-    if (tabName === 'leaderboard') loadBoard();
-    if (tabName === 'account') authState();
-  }
-
-  document.querySelectorAll('.tab').forEach((button) => {
-    button.addEventListener('click', () => {
-      showTab(button.dataset.tab, button);
-    });
-  });
-
   // ADD WORKOUT
 
   const workoutForm = $('workoutForm');
@@ -651,8 +873,7 @@
   if (workoutForm) {
     workoutForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-
-      const selectedExercise = exerciseSelect?.value || '';
+const selectedExercise = exerciseSelect?.value || '';
 
       const exercise = selectedExercise === 'OTHER'
         ? customInput?.value.trim() || ''
@@ -696,18 +917,17 @@
       }
     });
   }
-
-  // AUTH STATE
+// AUTH STATE
 
   async function authState() {
     if (!supabase) {
       setText('authStatus', 'Supabase not configured');
+      updateNavigation(false);
       return;
     }
 
     try {
       const session = await getSession();
-
       const signedIn = Boolean(session);
 
       setText(
@@ -715,12 +935,20 @@
         signedIn ? 'Signed in' : 'Not signed in'
       );
 
+      updateNavigation(signedIn);
+
       if (signedIn) {
         await syncWorkouts();
         await loadPlayerStats();
       } else {
+        playerProfile = null;
         setText('rank', 'ROOKIE');
         setText('points', '0');
+        setText('profileName', 'Player');
+        setText('profileCountry', 'Not set');
+        setText('profileRank', 'ROOKIE');
+        setText('profilePoints', '0');
+        setText('profileWorkouts', workouts.length);
       }
 
     } catch (error) {
@@ -728,8 +956,7 @@
       setText('authStatus', 'Unable to check account');
     }
   }
-
-  // SIGN UP
+// SIGN UP
 
   const signupButton = $('signup');
 
@@ -769,8 +996,7 @@
             }
           }
         });
-
-        if (error) throw error;
+     if (error) throw error;
 
         msg(data.session
           ? 'Account created successfully.'
@@ -812,7 +1038,6 @@
           email,
           password
         });
-
         if (error) throw error;
 
         msg('Signed in successfully.');
@@ -830,115 +1055,124 @@
 
   // SIGN OUT
 
+  async function signOutUser() {
+    if (!supabase) {
+      msg('Configure Supabase first.');
+      return;
+    }
+
+    try {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) throw error;
+
+      playerProfile = null;
+
+      setText('authStatus', 'Not signed in');
+      setText('rank', 'ROOKIE');
+      setText('points', '0');
+
+      msg('Signed out.');
+
+      updateNavigation(false);
+
+    } catch (error) {
+      msg(error.message || 'Sign-out failed.');
+    }
+  }
+
   const signoutButton = $('signout');
+  const settingsSignoutButton = $('settingsSignout');
 
   if (signoutButton) {
-    signoutButton.addEventListener('click', async () => {
-      if (!supabase) {
-        msg('Configure Supabase first.');
-        return;
-      }
+    signoutButton.addEventListener('click', signOutUser);
+  }
 
-      try {
-        const { error } = await supabase.auth.signOut();
-
-        if (error) throw error;
-
-        setText('authStatus', 'Not signed in');
-        setText('rank', 'ROOKIE');
-        setText('points', '0');
-
-        msg('Signed out.');
-
-      } catch (error) {
-        msg(error.message || 'Sign-out failed.');
-      }
-    });
+  if (settingsSignoutButton) {
+    settingsSignoutButton.addEventListener('click', signOutUser);
   }
 
   // GLOBAL LEADERBOARD
 
   async function loadBoard() {
     const board = $('board');
-if (!board) return;
+    if (!board) return;
 
-if (!supabase) {
-  board.textContent = 'Configure Supabase to load the leaderboard.';
-  return;
-}
-
-board.textContent = 'Loading leaderboard...';
-
-try {
-  const { data, error } = await supabase
-    .from('global_leaderboard')
-    .select('username,country_code,rank_points,player_rank,global_rank,country_rank')
-    .order('rank_points', { ascending: false })
-    .limit(100);
-
-  if (error) throw error;
-
-  if (!data || !data.length) {
-    board.textContent = 'No players yet. Be the first to join.';
-    return;
-  }
-
-  board.innerHTML = data.map((player) => {
-    const position = Number(player.global_rank);
-
-    let podiumClass = '';
-    let medal = '';
-
-    if (position === 1) {
-      podiumClass = 'podium-gold';
-      medal = '🥇';
-    } else if (position === 2) {
-      podiumClass = 'podium-silver';
-      medal = '🥈';
-    } else if (position === 3) {
-      podiumClass = 'podium-bronze';
-      medal = '🥉';
+    if (!supabase) {
+      board.textContent = 'Configure Supabase to load the leaderboard.';
+      return;
     }
 
-    return `
-      <div class="player ${podiumClass}">
-        <span>
-          ${medal ? medal + ' ' : ''}
-          #${esc(player.global_rank ?? '—')} ·
-          ${esc(player.username)}
-          <small class="muted">
-            ${esc(player.country_code || '')}
-          </small>
-        </span>
+    board.textContent = 'Loading leaderboard...';
 
-        <span>
-          <strong>
-            ${esc(player.player_rank || rankFor(player.rank_points))}
-          </strong>
-          · ${Number(player.rank_points) || 0} pts
-        </span>
-      </div>
-    `;
-  }).join('');
+    try {
+      const { data, error } = await supabase
+        .from('global_leaderboard')
+        .select('username,country_code,rank_points,player_rank,global_rank,country_rank')
+        .order('rank_points', { ascending: false })
+        .limit(100);
 
-} catch (error) {
-  console.error('Leaderboard failed:', error);
-  board.textContent = error.message || 'Could not load leaderboard.';
-}
+      if (error) throw error;
 
-}
+      if (!data || !data.length) {
+        board.textContent = 'No players yet. Be the first to join.';
+        return;
+      }
 
-const refreshButton = $('refreshBoard');
+      board.innerHTML = data.map((player) => {
+        const position = Number(player.global_rank);
 
-if (refreshButton) {
-  refreshButton.addEventListener('click', loadBoard);
-}
+        let podiumClass = '';
+        let medal = '';
 
-// INITIALIZE
+        if (position === 1) {
+          podiumClass = 'podium-gold';
+          medal = '🥇';
+        } else if (position === 2) {
+          podiumClass = 'podium-silver';
+          medal = '🥈';
+        } else if (position === 3) {
+          podiumClass = 'podium-bronze';
+          medal = '🥉';
+        }
 
-prepareLocalWorkouts();
-render();
-authState();
+        return `
+          <div class="player ${podiumClass}">
+            <span>
+              ${medal ? medal + ' ' : ''}
+              #${esc(player.global_rank ?? '—')} ·
+              ${esc(player.username)}
+              <small class="muted">
+                ${esc(player.country_code || '')}
+              </small>
+            </span>
+
+            <span>
+              <strong>
+                ${esc(player.player_rank || rankFor(player.rank_points))}
+              </strong>
+              · ${Number(player.rank_points) || 0} pts
+            </span>
+          </div>
+        `;
+      }).join('');
+
+    } catch (error) {
+      console.error('Leaderboard failed:', error);
+      board.textContent = error.message || 'Could not load leaderboard.';
+    }
+  }
+
+  const refreshButton = $('refreshBoard');
+
+  if (refreshButton) {
+    refreshButton.addEventListener('click', loadBoard);
+  }
+
+  // INITIALIZE
+
+  prepareLocalWorkouts();
+  render();
+  authState();
 
 })();
-    
