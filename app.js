@@ -386,8 +386,181 @@ function render() {
   );
 
   renderHistory();
+renderAnalytics();
 }
+  
+function renderAnalytics() {
+  const validWorkouts = workouts
+    .map((w) => ({
+      exercise: String(w.exercise || '').trim(),
+      weight: Number(w.weight) || 0,
+      reps: Number(w.reps) || 0,
+      date: new Date(w.date)
+    }))
+    .filter((w) =>
+      w.exercise &&
+      w.weight > 0 &&
+      w.reps > 0 &&
+      !isNaN(w.date.getTime())
+    )
+    .sort((a, b) => a.date - b.date);
 
+  const groups = new Map();
+
+  validWorkouts.forEach((w) => {
+    const key = w.exercise.toLowerCase();
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        name: w.exercise,
+        records: [],
+        best: 0
+      });
+    }
+
+    const group = groups.get(key);
+    const estimated = w.weight * (1 + w.reps / 30);
+
+    group.records.push({
+      date: w.date,
+      estimated,
+      volume: w.weight * w.reps
+    });
+
+    group.best = Math.max(group.best, estimated);
+  });
+
+  const records = [...groups.values()];
+  const totalVolume = validWorkouts.reduce(
+    (sum, w) => sum + w.weight * w.reps, 0
+  );
+
+  setText('fullAnalyticsExercises', groups.size);
+  setText('fullAnalyticsRecords', records.length);
+  setText('fullAnalyticsVolume', Math.round(totalVolume).toLocaleString());
+
+  // PERSONAL RECORDS
+  const prContainer = $('personalRecords');
+
+  if (prContainer) {
+    prContainer.innerHTML = records.length
+      ? records.map((group) => `
+          <div class="entry">
+            <strong>${esc(group.name)}</strong>
+            <span class="muted">
+              Best estimated strength:
+              ${group.best.toFixed(1)} kg
+            </span>
+          </div>
+        `).join('')
+      : 'No personal records yet.';
+  }
+
+  // STRENGTH CHART
+  const strengthChart = $('strengthChart');
+
+  if (strengthChart) {
+    strengthChart.innerHTML = records.length
+      ? records.map((group) => {
+          const latest = group.records.slice(-8);
+          const max = Math.max(...latest.map(r => r.estimated), 1);
+
+          return `
+            <div class="analytics-group">
+              <strong>${esc(group.name)}</strong>
+              <div class="analytics-bars">
+                ${latest.map((r) => `
+                  <div
+                    class="analytics-bar"
+                    style="height:${Math.max(8, r.estimated / max * 100)}%"
+                    title="${r.estimated.toFixed(1)} kg"
+                  ></div>
+                `).join('')}
+              </div>
+              <small class="muted">
+                Latest: ${latest[latest.length - 1].estimated.toFixed(1)} kg
+              </small>
+            </div>
+          `;
+        }).join('')
+      : 'No strength data available yet.';
+  }
+
+  // VOLUME CHART: LAST 7 DAYS
+  const volumeChart = $('volumeChart');
+  const today = new Date();
+  const dailyVolumes = [];
+
+  for (let i = 6; i >= 0; i--) {
+    const day = new Date(today);
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - i);
+
+    const nextDay = new Date(day);
+    nextDay.setDate(nextDay.getDate() + 1);
+
+    const volume = validWorkouts
+      .filter(w => w.date >= day && w.date < nextDay)
+      .reduce((sum, w) => sum + w.weight * w.reps, 0);
+
+    dailyVolumes.push({
+      label: day.toLocaleDateString(undefined, { weekday: 'short' }),
+      volume
+    });
+  }
+
+  if (volumeChart) {
+    const maxVolume = Math.max(
+      ...dailyVolumes.map(d => d.volume),
+      1
+    );
+
+    volumeChart.innerHTML = `
+      <div class="analytics-bars">
+        ${dailyVolumes.map(d => `
+          <div class="analytics-volume-item">
+            <div
+              class="analytics-bar"
+              style="height:${Math.max(4, d.volume / maxVolume * 100)}%"
+              title="${Math.round(d.volume)} kg"
+            ></div>
+            <small>${esc(d.label)}</small>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  // WEEKLY REPORT: LAST 7 DAYS
+  const weekStart = new Date(today);
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - 6);
+
+  const weekly = validWorkouts.filter(w => w.date >= weekStart);
+
+  setText(
+    'weeklyReport',
+    `${weekly.length} workout records · ${Math.round(
+      weekly.reduce((s, w) => s + w.weight * w.reps, 0)
+    ).toLocaleString()} kg volume`
+  );
+
+  // MONTHLY REPORT: CURRENT MONTH
+  const monthStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    1
+  );
+
+  const monthly = validWorkouts.filter(w => w.date >= monthStart);
+
+  setText(
+    'monthlyReport',
+    `${monthly.length} workout records · ${Math.round(
+      monthly.reduce((s, w) => s + w.weight * w.reps, 0)
+    ).toLocaleString()} kg volume`
+  );
+}
 
 
   // PROFILE DISPLAY
