@@ -602,3 +602,56 @@ nav button:hover,
     transform: translateY(0);
   }
 }
+
+/* ACHIEVEMENTS SYSTEM */
+
+.achievement-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.achievement-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  background: #0b0d10;
+  border: 1px solid #252c35;
+  border-radius: 13px;
+  transition: 0.2s ease;
+}
+
+.achievement-item.unlocked {
+  border-color: #d6ff3560;
+  background: #d6ff3509;
+}
+
+.achievement-item.locked {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
+.achievement-icon {
+  font-size: 30px;
+  min-width: 38px;
+  text-align: center;
+}
+
+.achievement-item strong {
+  color: #d6ff35;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+
+.achievement-item p {
+  margin: 5px 0 0;
+  color: #929ba7;
+  font-size: 12px;
+}
+
+.achievement-item > span:last-child {
+  margin-left: auto;
+  color: #d6ff35;
+  font-weight: 900;
+}
