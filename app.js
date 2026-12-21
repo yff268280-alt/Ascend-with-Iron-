@@ -247,7 +247,7 @@
     if (tabName === 'leaderboard') loadBoard();
     if (tabName === 'profile') loadPlayerStats();
     if (tabName === 'settings') loadPlayerStats();
-    if (tabName === 'account') authState();
+
   }
 
   document.querySelectorAll('.tab').forEach((button) => {
