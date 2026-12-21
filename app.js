@@ -340,9 +340,33 @@
     renderHistory();
   }
 
-  // ACHIEVEMENTS SYSTEM
 
-  
+  // PROFILE DISPLAY
+
+  function renderProfile() {
+    if (!playerProfile) return;
+
+    const points = Number(playerProfile.rank_points) || 0;
+    const rank = rankFor(points);
+
+    setText('profileName', playerProfile.username || 'Player');
+    setText('profileCountry', playerProfile.country_code || 'Not set');
+    setText('profileRank', rank);
+    setText('profilePoints', points);
+    setText('profileWorkouts', workouts.length);
+renderAchievements();
+    if ($('settingsUsername')) {
+      $('settingsUsername').value = playerProfile.username || '';
+    }
+
+    if ($('settingsCountry')) {
+      $('settingsCountry').value = playerProfile.country_code || '';
+    }
+
+    updateProfileCounter();
+  }
+// ACHIEVEMENTS SYSTEM
+
 function renderAchievements() {
   const container = $('profileAchievements');
   if (!container) return;
@@ -356,10 +380,84 @@ function renderAchievements() {
   ];
 
   const total = workouts.length;
-  const unlocked = achievements.filter(a => total >= a.target).length;
+  const unlockedAchievements = achievements.filter(a => total >= a.target);
+  const unlocked = unlockedAchievements.length;
+
+  // Check which achievements were already unlocked.
+  const storageKey = 'itp_seen_achievements_v1';
+  let seenAchievements = localStorage.getItem(storageKey);
+  let isFirstCheck = false;
+
+  try {
+    seenAchievements = seenAchievements
+      ? JSON.parse(seenAchievements)
+      : null;
+
+    if (!Array.isArray(seenAchievements)) {
+      seenAchievements = unlockedAchievements.map(a => a.name);
+      isFirstCheck = true;
+      localStorage.setItem(storageKey, JSON.stringify(seenAchievements));
+    }
+  } catch (error) {
+    seenAchievements = unlockedAchievements.map(a => a.name);
+    isFirstCheck = true;
+    localStorage.setItem(storageKey, JSON.stringify(seenAchievements));
+  }
+
+  // Detect newly unlocked achievements.
+  const newlyUnlocked = isFirstCheck
+    ? []
+    : unlockedAchievements.filter(a => !seenAchievements.includes(a.name));
+
+  // Save the current unlocked achievements.
+  if (newlyUnlocked.length > 0) {
+    const updatedSeen = [
+      ...seenAchievements,
+      ...newlyUnlocked.map(a => a.name)
+    ];
+
+    localStorage.setItem(storageKey, JSON.stringify(updatedSeen));
+
+    // Show celebration notification.
+    const oldToast = $('achievementToast');
+    if (oldToast) oldToast.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'achievementToast';
+
+    const icon = document.createElement('span');
+    icon.className = 'achievement-toast-icon';
+    icon.textContent = newlyUnlocked[0].icon;
+
+    const content = document.createElement('div');
+    content.className = 'achievement-toast-content';
+
+    const title = document.createElement('strong');
+    title.textContent = 'ACHIEVEMENT UNLOCKED!';
+
+    const description = document.createElement('p');
+    description.textContent = newlyUnlocked.map(a => a.name).join(' • ');
+
+    content.appendChild(title);
+    content.appendChild(description);
+
+    toast.appendChild(icon);
+    toast.appendChild(content);
+
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.classList.add('achievement-toast-hide');
+
+      setTimeout(() => {
+        toast.remove();
+      }, 400);
+    }, 4000);
+  }
 
   container.innerHTML = `
     <h3>ACHIEVEMENTS</h3>
+
     <p class="achievement-summary">
       <strong>${unlocked}</strong> / 5 Unlocked
     </p>
@@ -389,34 +487,6 @@ function renderAchievements() {
     </div>
   `;
 }
-
-
-
-  // PROFILE DISPLAY
-
-  function renderProfile() {
-    if (!playerProfile) return;
-
-    const points = Number(playerProfile.rank_points) || 0;
-    const rank = rankFor(points);
-
-    setText('profileName', playerProfile.username || 'Player');
-    setText('profileCountry', playerProfile.country_code || 'Not set');
-    setText('profileRank', rank);
-    setText('profilePoints', points);
-    setText('profileWorkouts', workouts.length);
-renderAchievements();
-    if ($('settingsUsername')) {
-      $('settingsUsername').value = playerProfile.username || '';
-    }
-
-    if ($('settingsCountry')) {
-      $('settingsCountry').value = playerProfile.country_code || '';
-    }
-
-    updateProfileCounter();
-  }
-
   // EDIT WORKOUT
 
   async function editWorkout(localId) {
