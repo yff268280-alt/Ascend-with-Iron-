@@ -29,7 +29,9 @@
   <button class="tab active" data-tab="dashboard">Dashboard</button>
   <button class="tab" data-tab="workouts">Workouts</button>
   <button class="tab" data-tab="leaderboard">Leaderboard</button>
-  <button class="tab" data-tab="account">Account</button>
+  <button class="tab guest-only" data-tab="account">Account</button>
+  <button class="tab signed-in-only hidden" data-tab="profile">Profile</button>
+  <button class="tab signed-in-only hidden" data-tab="settings">Settings</button>
 </nav>
 
 <!-- DASHBOARD -->
@@ -133,11 +135,7 @@
 
     <label id="customExerciseField" class="hidden">
       Custom exercise name
-      <input
-        id="customExercise"
-        maxlength="60"
-        placeholder="Enter exercise name"
-      >
+      <input id="customExercise" maxlength="60" placeholder="Enter exercise name">
     </label>
 
     <div class="two">
@@ -153,7 +151,6 @@
     </div>
 
     <button class="primary" type="submit">Save workout</button>
-
   </form>
 
   <p class="muted tiny">
@@ -189,6 +186,109 @@
 
 </section>
 
+<!-- PROFILE -->
+<section id="profile" class="panel hidden">
+
+  <div class="profile-header">
+    <div class="profile-avatar">AI</div>
+
+    <div>
+      <p class="eyebrow">PLAYER PROFILE</p>
+      <h2 id="profileName">Player</h2>
+      <p id="profileCountry" class="muted">Country</p>
+    </div>
+  </div>
+
+  <div class="profile-rank">
+    <small>YOUR CURRENT RANK</small>
+    <strong id="profileRank">ROOKIE</strong>
+  </div>
+
+  <div class="profile-stats">
+    <article>
+      <small>RANK POINTS</small>
+      <strong id="profilePoints">0</strong>
+    </article>
+
+    <article>
+      <small>WORKOUTS</small>
+      <strong id="profileWorkouts">0</strong>
+    </article>
+  </div>
+
+  <div class="profile-achievements">
+    <h2>Achievements</h2>
+    <div id="profileAchievements" class="empty">
+      Your achievements will appear here.
+    </div>
+  </div>
+
+  <button type="button" class="primary" id="profileSettingsButton">
+    Edit profile
+  </button>
+
+  <p id="profileMessage" class="muted tiny"></p>
+
+</section>
+
+<!-- SETTINGS -->
+<section id="settings" class="panel hidden">
+
+  <h2>Account settings</h2>
+
+  <form id="profileSettingsForm" class="stack">
+
+    <label>
+      Player username
+      <input
+        id="settingsUsername"
+        type="text"
+        minlength="3"
+        maxlength="20"
+        required
+        autocomplete="nickname"
+      >
+    </label>
+
+    <label>
+      Country
+      <select id="settingsCountry" required>
+        <option value="DZ">Algeria</option>
+        <option value="FR">France</option>
+        <option value="US">United States</option>
+        <option value="GB">United Kingdom</option>
+        <option value="CA">Canada</option>
+        <option value="DE">Germany</option>
+        <option value="OTHER">Other</option>
+      </select>
+    </label>
+
+    <div class="change-counter">
+      <small>WEEKLY PROFILE CHANGES</small>
+      <strong id="profileChangesRemaining">2 / 2</strong>
+      <p id="profileChangesReset" class="muted tiny">
+        Resets every Monday.
+      </p>
+    </div>
+
+    <button class="primary" type="submit" id="saveProfile">
+      Save changes
+    </button>
+
+  </form>
+
+  <p id="settingsMessage" class="muted tiny"></p>
+
+  <hr>
+
+  <h2>Session</h2>
+
+  <button type="button" class="secondary" id="settingsSignout">
+    Sign out
+  </button>
+
+</section>
+
 <!-- ACCOUNT -->
 <section id="account" class="panel hidden">
 
@@ -214,7 +314,12 @@
 
     <label>
       Player username
-      <input id="username" maxlength="20" minlength="3" placeholder="IronPlayer">
+      <input
+        id="username"
+        maxlength="20"
+        minlength="3"
+        placeholder="IronPlayer"
+      >
     </label>
 
     <label>
