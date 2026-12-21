@@ -215,12 +215,13 @@
 
   function showTab(tabName, clickedButton) {
     const sessionRequired = [
-      'dashboard',
-      'workouts',
-      'leaderboard',
-      'profile',
-      'settings'
-    ];
+  'dashboard',
+  'workouts',
+  'leaderboard',
+  'analytics',
+  'profile',
+  'settings'
+];
 
     const accountPanel = $('account');
 
