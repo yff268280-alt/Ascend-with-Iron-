@@ -441,18 +441,24 @@ function renderAchievements() {
     content.appendChild(title);
     content.appendChild(description);
 
-    toast.appendChild(icon);
-    toast.appendChild(content);
+    const continueButton = document.createElement('button');
+continueButton.className = 'achievement-continue';
+continueButton.textContent = 'CONTINUE';
 
-    document.body.appendChild(toast);
+content.appendChild(continueButton);
 
-    setTimeout(() => {
-      toast.classList.add('achievement-toast-hide');
+toast.appendChild(icon);
+toast.appendChild(content);
 
-      setTimeout(() => {
-        toast.remove();
-      }, 400);
-    }, 4000);
+document.body.appendChild(toast);
+
+continueButton.addEventListener('click', () => {
+  toast.classList.add('achievement-toast-hide');
+
+  setTimeout(() => {
+    toast.remove();
+  }, 300);
+});
   }
 
   container.innerHTML = `
