@@ -913,93 +913,97 @@ nav button:hover,
     padding-left: 7px;
   }
 }
-/* ACHIEVEMENT UNLOCKED TOAST */
+/* ACHIEVEMENT CELEBRATION MODAL */
 
 #achievementToast {
   position: fixed;
-  top: 25px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0;
   z-index: 99999;
 
   display: flex;
   align-items: center;
-  gap: 15px;
+  justify-content: center;
 
-  width: calc(100% - 30px);
-  max-width: 420px;
-  padding: 17px 20px;
+  padding: 20px;
+  background: #000000c9;
+  backdrop-filter: blur(7px);
 
-  background: linear-gradient(120deg, #1b2610, #101610);
-  border: 1px solid #d6ff35;
-  border-radius: 16px;
-
-  box-shadow:
-    0 0 20px #d6ff3540,
-    0 10px 35px #00000080;
-
-  animation: achievementToastIn 0.45s ease forwards;
+  animation: achievementOverlayIn .3s ease;
 }
 
 .achievement-toast-icon {
-  font-size: 38px;
-  flex-shrink: 0;
-  animation: achievementIconPop 0.6s ease;
+  font-size: 75px;
+  margin-bottom: 18px;
+  animation: achievementIconPop .7s ease;
 }
 
 .achievement-toast-content {
-  min-width: 0;
+  text-align: center;
+}
+
+#achievementToast > .achievement-toast-content {
+  width: 100%;
+  max-width: 360px;
+  padding: 35px 22px;
+  background: linear-gradient(145deg, #1b2610, #101317);
+  border: 2px solid #d6ff35;
+  border-radius: 24px;
+  box-shadow: 0 0 35px #d6ff3550;
+  animation: achievementModalIn .5s ease;
 }
 
 .achievement-toast-content strong {
   display: block;
   color: #d6ff35;
-  font-size: 14px;
-  letter-spacing: 1px;
+  font-size: 21px;
+  letter-spacing: 1.5px;
 }
 
 .achievement-toast-content p {
-  margin: 6px 0 0;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
+  color: white;
+  font-size: 17px;
+  font-weight: 900;
+  margin: 15px 0 25px;
+}
+
+.achievement-continue {
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 10px;
+  background: #d6ff35;
+  color: #101317;
+  font-weight: 900;
+  font-size: 14px;
+  cursor: pointer;
 }
 
 #achievementToast.achievement-toast-hide {
-  animation: achievementToastOut 0.4s ease forwards;
+  animation: achievementOverlayOut .3s ease forwards;
 }
 
-@keyframes achievementToastIn {
+@keyframes achievementOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes achievementOverlayOut {
+  to { opacity: 0; }
+}
+
+@keyframes achievementModalIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -25px);
+    transform: scale(.75);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0);
-  }
-}
-
-@keyframes achievementToastOut {
-  from {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate(-50%, -20px);
+    transform: scale(1);
   }
 }
 
 @keyframes achievementIconPop {
-  0% {
-    transform: scale(0.4) rotate(-20deg);
-  }
-  70% {
-    transform: scale(1.2) rotate(8deg);
-  }
-  100% {
-    transform: scale(1) rotate(0);
-  }
+  0% { transform: scale(.3) rotate(-25deg); }
+  70% { transform: scale(1.2) rotate(10deg); }
+  100% { transform: scale(1) rotate(0); }
 }
