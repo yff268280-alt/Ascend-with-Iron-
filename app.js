@@ -456,6 +456,7 @@ function renderAnalytics() {
       : 'No personal records yet.';
   }
 
+
   // STRENGTH CHART
   const strengthChart = $('strengthChart');
 
@@ -465,18 +466,45 @@ function renderAnalytics() {
           const latest = group.records.slice(-8);
           const max = Math.max(...latest.map(r => r.estimated), 1);
 
+          const points = latest.map((r, i) => {
+            const x = latest.length === 1
+              ? 300
+              : 40 + i * (520 / (latest.length - 1));
+            const y = 175 - (r.estimated / max) * 140;
+            return `${x},${y}`;
+          }).join(' ');
+
           return `
             <div class="analytics-group">
               <strong>${esc(group.name)}</strong>
-              <div class="analytics-bars">
-                ${latest.map((r) => `
-                  <div
-                    class="analytics-bar"
-                    style="height:${Math.max(8, r.estimated / max * 100)}%"
-                    title="${r.estimated.toFixed(1)} kg"
-                  ></div>
-                `).join('')}
-              </div>
+              <svg viewBox="0 0 600 220"
+                   width="100%"
+                   role="img"
+                   aria-label="Strength progress for ${esc(group.name)}">
+                <line x1="40" y1="175" x2="560" y2="175"
+                      stroke="#929ba7" stroke-width="1"/>
+                <line x1="40" y1="25" x2="40" y2="175"
+                      stroke="#929ba7" stroke-width="1"/>
+                <polyline points="${points}"
+                          fill="none"
+                          stroke="#d6ff35"
+                          stroke-width="4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"/>
+                ${latest.map((r, i) => {
+                  const x = latest.length === 1
+                    ? 300
+                    : 40 + i * (520 / (latest.length - 1));
+                  const y = 175 - (r.estimated / max) * 140;
+                  return `
+                    <circle cx="${x}" cy="${y}" r="5"
+                            fill="#d6ff35"/>
+                  `;
+                }).join('')}
+                <text x="45" y="15" fill="#929ba7" font-size="13">
+                  ${max.toFixed(1)} kg
+                </text>
+              </svg>
               <small class="muted">
                 Latest: ${latest[latest.length - 1].estimated.toFixed(1)} kg
               </small>
@@ -516,20 +544,39 @@ function renderAnalytics() {
     );
 
     volumeChart.innerHTML = `
-      <div class="analytics-bars">
-        ${dailyVolumes.map(d => `
-          <div class="analytics-volume-item">
-            <div
-              class="analytics-bar"
-              style="height:${Math.max(4, d.volume / maxVolume * 100)}%"
-              title="${Math.round(d.volume)} kg"
-            ></div>
-            <small>${esc(d.label)}</small>
-          </div>
-        `).join('')}
-      </div>
+      <svg viewBox="0 0 600 240"
+           width="100%"
+           role="img"
+           aria-label="Training volume over the last seven days">
+        <line x1="35" y1="190" x2="580" y2="190"
+              stroke="#929ba7" stroke-width="1"/>
+        ${dailyVolumes.map((d, i) => {
+          const height = d.volume > 0
+            ? (d.volume / maxVolume) * 145
+            : 0;
+          const x = 48 + i * 77;
+          const y = 190 - height;
+
+          return `
+            <rect x="${x}" y="${y}"
+                  width="42" height="${height}"
+                  rx="5" fill="#d6ff35"/>
+            <text x="${x + 21}" y="215"
+                  text-anchor="middle"
+                  fill="#929ba7" font-size="13">
+              ${esc(d.label)}
+            </text>
+            <text x="${x + 21}" y="${Math.max(14, y - 7)}"
+                  text-anchor="middle"
+                  fill="#f2f4f6" font-size="11">
+              ${Math.round(d.volume)}
+            </text>
+          `;
+        }).join('')}
+      </svg>
     `;
   }
+
 
   // WEEKLY REPORT: LAST 7 DAYS
   const weekStart = new Date(today);
