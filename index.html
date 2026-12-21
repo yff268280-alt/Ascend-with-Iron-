@@ -29,6 +29,7 @@
   <button class="tab active" data-tab="dashboard">Dashboard</button>
   <button class="tab" data-tab="workouts">Workouts</button>
   <button class="tab" data-tab="leaderboard">Leaderboard</button>
+  <button class="tab signed-in-only hidden" data-tab="analytics">Analytics</button>
   <button class="tab guest-only" data-tab="account">Account</button>
   <button class="tab signed-in-only hidden" data-tab="profile">Profile</button>
   <button class="tab signed-in-only hidden" data-tab="settings">Settings</button>
@@ -53,6 +54,31 @@
 
   <h2>Recent training</h2>
   <div id="recent" class="empty">No workouts logged yet.</div>
+  <!-- ANALYTICS SUMMARY -->
+<div id="dashboardAnalytics" class="analytics-summary">
+  <h2>Strength Overview</h2>
+
+  <div class="analytics-stats">
+    <article>
+      <small>EXERCISES TRACKED</small>
+      <strong id="analyticsExercises">0</strong>
+    </article>
+
+    <article>
+      <small>PERSONAL RECORDS</small>
+      <strong id="analyticsRecords">0</strong>
+    </article>
+
+    <article>
+      <small>TOTAL VOLUME</small>
+      <strong id="analyticsVolume">0</strong>
+    </article>
+  </div>
+
+  <button class="tab" data-tab="analytics">
+    VIEW FULL ANALYTICS →
+  </button>
+</div>
 </section>
 
 <!-- WORKOUTS -->
