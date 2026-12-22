@@ -986,13 +986,15 @@ continueButton.addEventListener('click', () => {
       const { data, error } = await supabase
         .from('profiles')
         .select(`
-          id,
-          username,
-          country_code,
-          rank_points,
-          profile_change_week,
-          profile_changes_used
-        `)
+  id,
+  username,
+  country_code,
+  rank_points,
+  profile_change_week,
+  profile_changes_used,
+  body_weight,
+  height_cm
+`)
         .eq('id', session.user.id)
         .maybeSingle();
 
