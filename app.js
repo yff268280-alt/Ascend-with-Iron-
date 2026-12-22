@@ -245,10 +245,15 @@
 
     if (panel) panel.classList.remove('hidden');
 
-    if (tabName === 'leaderboard') loadBoard();
-    if (tabName === 'profile') loadPlayerStats();
-    if (tabName === 'settings') loadPlayerStats();
+if (tabName === 'leaderboard') loadBoard();
+if (tabName === 'profile') loadPlayerStats();
+if (tabName === 'settings') loadPlayerStats();
 
+if (tabName === 'analytics') {
+  loadPlayerStats().then(() => {
+    loadWeightHistory();
+  });
+}
   }
 
   document.querySelectorAll('.tab').forEach((button) => {
