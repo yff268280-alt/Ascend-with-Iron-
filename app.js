@@ -1019,61 +1019,99 @@ continueButton.addEventListener('click', () => {
     }
   }
 
-  // SAVE PROFILE SETTINGS
 
-  const profileSettingsForm = $('profileSettingsForm');
+// SAVE PROFILE SETTINGS
 
-  if (profileSettingsForm) {
-    profileSettingsForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
+const profileSettingsForm = $('profileSettingsForm');
 
-      if (!supabase) {
-        setText('settingsMessage', 'Supabase is not configured.');
-        return;
-      }
+if (profileSettingsForm) {
+  profileSettingsForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
 
-      const session = await getSession();
+    if (!supabase) {
+      setText('settingsMessage', 'Supabase is not configured.');
+      return;
+    }
 
-      if (!session) {
-        setText('settingsMessage', 'Please sign in first.');
-        return;
-      }
+    const session = await getSession();
 
-      const username = $('settingsUsername')?.value.trim() || '';
-      const country = $('settingsCountry')?.value || '';
+    if (!session) {
+      setText('settingsMessage', 'Please sign in first.');
+      return;
+    }
 
-      if (username.length < 3) {
-        setText(
-          'settingsMessage',
-          'Username must contain at least 3 characters.'
-        );
-        return;
-      }
+    if (!playerProfile) {
+      await loadPlayerStats();
+    }
 
-      if (!playerProfile) {
-        await loadPlayerStats();
-      }
+    if (!playerProfile) {
+      setText('settingsMessage', 'Could not load your profile.');
+      return;
+    }
 
-      if (!playerProfile) {
-        setText('settingsMessage', 'Could not load your profile.');
-        return;
-      }
+    const username = $('settingsUsername')?.value.trim() || '';
+    const country = $('settingsCountry')?.value || '';
 
-      const usernameChanged = username !== (playerProfile.username || '');
-      const countryChanged = country !== (playerProfile.country_code || '');
+    const weightText = $('settingsBodyWeight')?.value.trim() || '';
+    const heightText = $('settingsHeight')?.value.trim() || '';
 
-      if (!usernameChanged && !countryChanged) {
-        setText('settingsMessage', 'No changes to save.');
-        return;
-      }
+    const bodyWeight = weightText === '' ? null : Number(weightText);
+    const height = heightText === '' ? null : Number(heightText);
 
-      const saveButton = $('saveProfile');
+    if (username.length < 3) {
+      setText('settingsMessage', 'Username must contain at least 3 characters.');
+      return;
+    }
 
-      if (saveButton) saveButton.disabled = true;
+    if (
+      bodyWeight !== null &&
+      (!Number.isFinite(bodyWeight) || bodyWeight < 1 || bodyWeight > 500)
+    ) {
+      setText('settingsMessage', 'Enter a valid body weight.');
+      return;
+    }
 
-      setText('settingsMessage', 'Saving profile...');
+    if (
+      height !== null &&
+      (!Number.isFinite(height) || height < 50 || height > 250)
+    ) {
+      setText('settingsMessage', 'Enter a valid height.');
+      return;
+    }
 
-      try {
+    const usernameChanged = username !== (playerProfile.username || '');
+    const countryChanged = country !== (playerProfile.country_code || '');
+
+    const oldWeight = playerProfile.body_weight == null
+      ? null
+      : Number(playerProfile.body_weight);
+
+    const weightChanged = bodyWeight !== oldWeight;
+    const heightChanged = height !== (
+      playerProfile.height_cm == null
+        ? null
+        : Number(playerProfile.height_cm)
+    );
+
+    if (
+      !usernameChanged &&
+      !countryChanged &&
+      !weightChanged &&
+      !heightChanged
+    ) {
+      setText('settingsMessage', 'No changes to save.');
+      return;
+    }
+
+    const saveButton = $('saveProfile');
+    if (saveButton) saveButton.disabled = true;
+
+    setText('settingsMessage', 'Saving changes...');
+
+    try {
+      // Save username and country separately.
+      // This preserves the existing weekly profile-change system.
+      if (usernameChanged || countryChanged) {
         const { error } = await supabase
           .from('profiles')
           .update({
@@ -1083,32 +1121,59 @@ continueButton.addEventListener('click', () => {
           .eq('id', session.user.id);
 
         if (error) throw error;
-
-        await loadPlayerStats();
-
-        setText('settingsMessage', 'Profile updated successfully.');
-
-      } catch (error) {
-        console.error('Profile update failed:', error);
-
-        const errorMessage = error.message || 'Profile update failed.';
-
-        if (errorMessage.includes('Weekly profile change limit reached')) {
-          setText(
-            'settingsMessage',
-            'Weekly limit reached. You can change your profile again next week.'
-          );
-        } else {
-          setText('settingsMessage', errorMessage);
-        }
-
-        await loadPlayerStats();
-
-      } finally {
-        if (saveButton) saveButton.disabled = false;
       }
-    });
-  }
+
+      // Save body measurements separately.
+      if (weightChanged || heightChanged) {
+        const { error } = await supabase
+          .from('profiles')
+          .update({
+            body_weight: bodyWeight,
+            height_cm: height
+          })
+          .eq('id', session.user.id);
+
+        if (error) throw error;
+      }
+
+      // Add a history entry only when a valid weight is changed.
+      if (weightChanged && bodyWeight !== null) {
+        const { error } = await supabase
+          .from('weight_history')
+          .insert({
+            user_id: session.user.id,
+            weight_kg: bodyWeight
+          });
+
+        if (error) throw error;
+      }
+
+      await loadPlayerStats();
+
+      setText('settingsMessage', 'Profile and measurements saved successfully.');
+
+    } catch (error) {
+      console.error('Profile update failed:', error);
+
+      const errorMessage = error.message || 'Profile update failed.';
+
+      if (errorMessage.includes('Weekly profile change limit reached')) {
+        setText(
+          'settingsMessage',
+          'Weekly limit reached. You can change your profile again next week.'
+        );
+      } else {
+        setText('settingsMessage', errorMessage);
+      }
+
+      await loadPlayerStats();
+
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
+  });
+}
+
 
   // PROFILE TO SETTINGS BUTTON
 
