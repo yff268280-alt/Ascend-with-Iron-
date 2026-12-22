@@ -610,30 +610,54 @@ function renderAnalytics() {
 }
 
 
-  // PROFILE DISPLAY
+// PROFILE DISPLAY
 
-  function renderProfile() {
-    if (!playerProfile) return;
+function renderProfile() {
+  if (!playerProfile) return;
 
-    const points = Number(playerProfile.rank_points) || 0;
-    const rank = rankFor(points);
+  const points = Number(playerProfile.rank_points) || 0;
+  const rank = rankFor(points);
 
-    setText('profileName', playerProfile.username || 'Player');
-    setText('profileCountry', playerProfile.country_code || 'Not set');
-    setText('profileRank', rank);
-    setText('profilePoints', points);
-    setText('profileWorkouts', workouts.length);
-renderAchievements();
-    if ($('settingsUsername')) {
-      $('settingsUsername').value = playerProfile.username || '';
-    }
+  setText('profileName', playerProfile.username || 'Player');
+  setText('profileCountry', playerProfile.country_code || 'Not set');
+  setText('profileRank', rank);
+  setText('profilePoints', points);
+  setText('profileWorkouts', workouts.length);
 
-    if ($('settingsCountry')) {
-      $('settingsCountry').value = playerProfile.country_code || '';
-    }
+  const bodyWeight = Number(playerProfile.body_weight);
+  const height = Number(playerProfile.height_cm);
 
-    updateProfileCounter();
+  setText(
+    'profileBodyWeight',
+    bodyWeight > 0 ? `${bodyWeight} kg` : '-- kg'
+  );
+
+  setText(
+    'profileHeight',
+    height > 0 ? `${height} cm` : '-- cm'
+  );
+
+  if ($('settingsUsername')) {
+    $('settingsUsername').value = playerProfile.username || '';
   }
+
+  if ($('settingsCountry')) {
+    $('settingsCountry').value = playerProfile.country_code || '';
+  }
+
+  if ($('settingsBodyWeight')) {
+    $('settingsBodyWeight').value =
+      bodyWeight > 0 ? bodyWeight : '';
+  }
+
+  if ($('settingsHeight')) {
+    $('settingsHeight').value =
+      height > 0 ? height : '';
+  }
+
+  renderAchievements();
+  updateProfileCounter();
+}
 // ACHIEVEMENTS SYSTEM
 
 function renderAchievements() {
