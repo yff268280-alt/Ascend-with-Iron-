@@ -610,6 +610,144 @@ function renderAnalytics() {
 }
 
 
+// WEIGHT HISTORY ANALYTICS
+
+async function loadWeightHistory() {
+  const chart = $('weightChart');
+  const history = $('weightHistory');
+
+  if (!chart || !history) return;
+
+  try {
+    const session = await getSession();
+
+    if (!session) {
+      chart.textContent = 'Please sign in to view weight history.';
+      history.textContent = 'No weight records available.';
+      return;
+    }
+
+    chart.textContent = 'Loading weight history...';
+    history.textContent = 'Loading...';
+
+    const { data, error } = await supabase
+      .from('weight_history')
+      .select('id, weight_kg, recorded_at')
+      .eq('user_id', session.user.id)
+      .order('recorded_at', { ascending: true });
+
+    if (error) throw error;
+
+    const entries = data || [];
+
+    const currentWeight = Number(playerProfile?.body_weight);
+
+    setText(
+      'analyticsCurrentWeight',
+      currentWeight > 0 ? `${currentWeight} kg` : '-- kg'
+    );
+
+    setText('analyticsWeightEntries', entries.length);
+
+    if (!entries.length) {
+      chart.textContent = 'No weight history available yet.';
+      history.textContent = 'No weight records yet.';
+      return;
+    }
+
+    // WEIGHT CHART
+
+    const values = entries.map(entry => Number(entry.weight_kg));
+
+    const minWeight = Math.min(...values);
+    const maxWeight = Math.max(...values);
+
+    const range = Math.max(maxWeight - minWeight, 1);
+
+    const points = entries.map((entry, index) => {
+      const x = entries.length === 1
+        ? 300
+        : 40 + index * (520 / (entries.length - 1));
+
+      const y = 180 - (
+        (Number(entry.weight_kg) - minWeight) / range
+      ) * 130;
+
+      return `${x},${y}`;
+    }).join(' ');
+
+    chart.innerHTML = `
+      <svg viewBox="0 0 600 230"
+           width="100%"
+           role="img"
+           aria-label="Body weight progress chart">
+
+        <line x1="40" y1="180" x2="560" y2="180"
+              stroke="#929ba7" stroke-width="1"/>
+
+        <line x1="40" y1="30" x2="40" y2="180"
+              stroke="#929ba7" stroke-width="1"/>
+
+        <polyline
+          points="${points}"
+          fill="none"
+          stroke="#d6ff35"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        ${entries.map((entry, index) => {
+          const x = entries.length === 1
+            ? 300
+            : 40 + index * (520 / (entries.length - 1));
+
+          const y = 180 - (
+            (Number(entry.weight_kg) - minWeight) / range
+          ) * 130;
+
+          return `
+            <circle cx="${x}" cy="${y}" r="5"
+                    fill="#d6ff35"/>
+          `;
+        }).join('')}
+
+        <text x="45" y="20"
+              fill="#929ba7" font-size="13">
+          ${maxWeight.toFixed(1)} kg
+        </text>
+
+        <text x="45" y="215"
+              fill="#929ba7" font-size="13">
+          ${new Date(entries[0].recorded_at).toLocaleDateString()}
+        </text>
+
+        <text x="555" y="215"
+              text-anchor="end"
+              fill="#929ba7" font-size="13">
+          ${new Date(entries[entries.length - 1].recorded_at).toLocaleDateString()}
+        </text>
+      </svg>
+    `;
+
+    // WEIGHT HISTORY LIST
+
+    history.innerHTML = [...entries].reverse().map(entry => `
+      <div class="entry">
+        <strong>${Number(entry.weight_kg).toFixed(1)} kg</strong>
+        <small class="muted">
+          ${new Date(entry.recorded_at).toLocaleDateString()}
+        </small>
+      </div>
+    `).join('');
+
+  } catch (error) {
+    console.error('Weight history failed:', error);
+    chart.textContent = 'Could not load weight history.';
+    history.textContent = error.message;
+  }
+}
+
 // PROFILE DISPLAY
 
 function renderProfile() {
