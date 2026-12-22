@@ -287,6 +287,16 @@
       <small>WORKOUTS</small>
       <strong id="profileWorkouts">0</strong>
     </article>
+
+    <article>
+      <small>BODY WEIGHT</small>
+      <strong id="profileBodyWeight">-- kg</strong>
+    </article>
+
+    <article>
+      <small>HEIGHT</small>
+      <strong id="profileHeight">-- cm</strong>
+    </article>
   </div>
 
   <div class="profile-achievements">
@@ -303,6 +313,7 @@
   <p id="profileMessage" class="muted tiny"></p>
 
 </section>
+
 
 <!-- SETTINGS -->
 <section id="settings" class="panel hidden">
@@ -336,6 +347,38 @@
       </select>
     </label>
 
+    <hr>
+
+    <h2>Body measurements</h2>
+
+    <label>
+      Body Weight (kg)
+      <input
+        id="settingsBodyWeight"
+        type="number"
+        min="1"
+        max="500"
+        step="0.1"
+        placeholder="Enter your current weight"
+      >
+    </label>
+
+    <label>
+      Height (cm)
+      <input
+        id="settingsHeight"
+        type="number"
+        min="50"
+        max="250"
+        step="0.1"
+        placeholder="Enter your height"
+      >
+    </label>
+
+    <p class="muted tiny">
+      Your body measurements are private and linked to your account.
+    </p>
+
     <div class="change-counter">
       <small>WEEKLY PROFILE CHANGES</small>
       <strong id="profileChangesRemaining">2 / 2</strong>
@@ -361,6 +404,7 @@
   </button>
 
 </section>
+
 
 <!-- ACCOUNT -->
 <section id="account" class="panel hidden">
