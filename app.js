@@ -409,7 +409,67 @@ function renderAnalytics() {
       !isNaN(w.date.getTime())
     )
     .sort((a, b) => a.date - b.date);
+  // ANALYTICS FILTERS
 
+  const exerciseFilter = $('analyticsExerciseFilter');
+  const periodFilter = $('analyticsPeriodFilter');
+
+  if (exerciseFilter && !exerciseFilter.dataset.bound) {
+    exerciseFilter.dataset.bound = 'true';
+    exerciseFilter.addEventListener('change', renderAnalytics);
+  }
+
+  if (periodFilter && !periodFilter.dataset.bound) {
+    periodFilter.dataset.bound = 'true';
+    periodFilter.addEventListener('change', renderAnalytics);
+  }
+
+  if (exerciseFilter) {
+    const selectedExercise = exerciseFilter.value;
+
+    const exercises = [...new Map(
+      validWorkouts.map(w => [
+        w.exercise.toLowerCase(),
+        w.exercise
+      ])
+    ).values()];
+
+    exerciseFilter.innerHTML = `
+      <option value="all">All Exercises</option>
+      ${exercises.map(name => `
+        <option value="${esc(name.toLowerCase())}">
+          ${esc(name)}
+        </option>
+      `).join('')}
+    `;
+
+    exerciseFilter.value =
+      exercises.some(name => name.toLowerCase() === selectedExercise)
+        ? selectedExercise
+        : 'all';
+  }
+
+  const selectedExercise = exerciseFilter?.value || 'all';
+  const selectedPeriod = periodFilter?.value || '30';
+
+  let filteredWorkouts = [...validWorkouts];
+
+  if (selectedExercise !== 'all') {
+    filteredWorkouts = filteredWorkouts.filter(
+      w => w.exercise.toLowerCase() === selectedExercise
+    );
+  }
+
+  if (selectedPeriod !== 'all') {
+    const days = Number(selectedPeriod);
+    const startDate = new Date();
+    startDate.setHours(0, 0, 0, 0);
+    startDate.setDate(startDate.getDate() - days + 1);
+
+    filteredWorkouts = filteredWorkouts.filter(
+      w => w.date >= startDate
+    );
+  }
   const groups = new Map();
 
   validWorkouts.forEach((w) => {
