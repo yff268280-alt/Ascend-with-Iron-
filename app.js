@@ -579,63 +579,143 @@ function renderAnalytics() {
       : 'No strength data available yet.';
   }
 
-  // VOLUME CHART: LAST 7 DAYS
+    // DYNAMIC VOLUME CHART
+
   const volumeChart = $('volumeChart');
   const today = new Date();
-  const dailyVolumes = [];
+  const period = selectedPeriod;
 
-  for (let i = 6; i >= 0; i--) {
-    const day = new Date(today);
-    day.setHours(0, 0, 0, 0);
-    day.setDate(day.getDate() - i);
+  let buckets = [];
+  let bucketMode = 'day';
 
-    const nextDay = new Date(day);
-    nextDay.setDate(nextDay.getDate() + 1);
+  if (period === '7' || period === '30') {
+    bucketMode = 'day';
 
+    const days = Number(period);
+
+    for (let i = days - 1; i >= 0; i--) {
+      const start = new Date(today);
+      start.setHours(0, 0, 0, 0);
+      start.setDate(start.getDate() - i);
+
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+
+      buckets.push({
+        start,
+        end,
+        label: start.toLocaleDateString(undefined, {
+          day: 'numeric',
+          month: 'short'
+        })
+      });
+    }
+  } else {
+    bucketMode = 'month';
+
+    const months = period === '90' ? 3 : 12;
+
+    const count = period === 'all'
+      ? Math.max(1, Math.min(12,
+          Math.ceil((today - Math.min(
+            ...filteredWorkouts.map(w => w.date.getTime()),
+            today.getTime()
+          )) / (30.44 * 24 * 60 * 60 * 1000))
+        ))
+      : months;
+
+    for (let i = count - 1; i >= 0; i--) {
+      const start = new Date(
+        today.getFullYear(),
+        today.getMonth() - i,
+        1
+      );
+
+      const end = new Date(
+        start.getFullYear(),
+        start.getMonth() + 1,
+        1
+      );
+
+      buckets.push({
+        start,
+        end,
+        label: start.toLocaleDateString(undefined, {
+          month: 'short',
+          year: '2-digit'
+        })
+      });
+    }
+  }
+
+  buckets = buckets.map(bucket => {
     const volume = filteredWorkouts
-      .filter(w => w.date >= day && w.date < nextDay)
+      .filter(w => w.date >= bucket.start && w.date < bucket.end)
       .reduce((sum, w) => sum + w.weight * w.reps, 0);
 
-    dailyVolumes.push({
-      label: day.toLocaleDateString(undefined, { weekday: 'short' }),
-      volume
-    });
-  }
+    return { ...bucket, volume };
+  });
 
   if (volumeChart) {
     const maxVolume = Math.max(
-      ...dailyVolumes.map(d => d.volume),
+      ...buckets.map(b => b.volume),
       1
     );
+
+    const chartWidth = 600;
+    const chartHeight = 240;
+    const left = 35;
+    const right = 20;
+    const top = 25;
+    const bottom = 190;
+
+    const slotWidth =
+      (chartWidth - left - right) / buckets.length;
+
+    const barWidth = Math.min(32, slotWidth * 0.6);
 
     volumeChart.innerHTML = `
       <svg viewBox="0 0 600 240"
            width="100%"
            role="img"
-           aria-label="Training volume over the last seven days">
-        <line x1="35" y1="190" x2="580" y2="190"
+           aria-label="Training volume by ${bucketMode}">
+        <line x1="${left}" y1="${bottom}"
+              x2="${chartWidth - right}" y2="${bottom}"
               stroke="#929ba7" stroke-width="1"/>
-        ${dailyVolumes.map((d, i) => {
-          const height = d.volume > 0
-            ? (d.volume / maxVolume) * 145
+
+        ${buckets.map((b, i) => {
+          const height = b.volume > 0
+            ? (b.volume / maxVolume) * (bottom - top)
             : 0;
-          const x = 48 + i * 77;
-          const y = 190 - height;
+
+          const x = left + i * slotWidth +
+            (slotWidth - barWidth) / 2;
+
+          const y = bottom - height;
 
           return `
             <rect x="${x}" y="${y}"
-                  width="42" height="${height}"
-                  rx="5" fill="#d6ff35"/>
-            <text x="${x + 21}" y="215"
+                  width="${barWidth}"
+                  height="${height}"
+                  rx="5"
+                  fill="#d6ff35"/>
+
+            <text x="${x + barWidth / 2}" y="215"
                   text-anchor="middle"
-                  fill="#929ba7" font-size="13">
-              ${esc(d.label)}
+                  fill="#929ba7"
+                  font-size="${buckets.length > 12 ? 9 : 12}">
+              ${esc(b.label)}
             </text>
-            <text x="${x + 21}" y="${Math.max(14, y - 7)}"
-                  text-anchor="middle"
-                  fill="#f2f4f6" font-size="11">
-              ${Math.round(d.volume)}
-            </text>
+
+            ${b.volume > 0 ? `
+              <text x="${x + barWidth / 2}"
+                    y="${Math.max(15, y - 6)}"
+                    text-anchor="middle"
+                    fill="#f2f4f6"
+                    font-size="10">
+                ${Math.round(b.volume).toLocaleString()}
+              </text>
+            ` : ''}
           `;
         }).join('')}
       </svg>
