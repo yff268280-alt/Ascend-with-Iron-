@@ -585,12 +585,14 @@ function renderAnalytics() {
   const today = new Date();
   const period = selectedPeriod;
 
-  let buckets = [];
+    let buckets = [];
   let bucketMode = 'day';
 
-  if (period === '7' || period === '30') {
-    bucketMode = 'day';
+  const addBucket = (start, end, label) => {
+    buckets.push({ start, end, label });
+  };
 
+  if (period === '7' || period === '30') {
     const days = Number(period);
 
     for (let i = days - 1; i >= 0; i--) {
@@ -601,28 +603,47 @@ function renderAnalytics() {
       const end = new Date(start);
       end.setDate(end.getDate() + 1);
 
-      buckets.push({
-        start,
-        end,
-        label: start.toLocaleDateString(undefined, {
+      addBucket(start, end,
+        start.toLocaleDateString(undefined, {
           day: 'numeric',
           month: 'short'
         })
-      });
+      );
     }
+
+  } else if (period === '90') {
+    bucketMode = 'week';
+
+    const startDate = new Date(today);
+    startDate.setHours(0, 0, 0, 0);
+    startDate.setDate(startDate.getDate() - 89);
+
+    for (let i = 0; i < 13; i++) {
+      const start = new Date(startDate);
+      start.setDate(start.getDate() + i * 7);
+
+      const end = new Date(start);
+      end.setDate(end.getDate() + 7);
+
+      addBucket(start, end, `Week ${i + 1}`);
+    }
+
   } else {
     bucketMode = 'month';
 
-    const months = period === '90' ? 3 : 12;
+    const firstDate = filteredWorkouts.length
+      ? filteredWorkouts.reduce(
+          (min, w) => w.date < min ? w.date : min,
+          filteredWorkouts[0].date
+        )
+      : today;
 
     const count = period === 'all'
-      ? Math.max(1, Math.min(12,
-          Math.ceil((today - Math.min(
-            ...filteredWorkouts.map(w => w.date.getTime()),
-            today.getTime()
-          )) / (30.44 * 24 * 60 * 60 * 1000))
+      ? Math.min(12, Math.max(1,
+          (today.getFullYear() - firstDate.getFullYear()) * 12 +
+          today.getMonth() - firstDate.getMonth() + 1
         ))
-      : months;
+      : 12;
 
     for (let i = count - 1; i >= 0; i--) {
       const start = new Date(
@@ -637,14 +658,12 @@ function renderAnalytics() {
         1
       );
 
-      buckets.push({
-        start,
-        end,
-        label: start.toLocaleDateString(undefined, {
+      addBucket(start, end,
+        start.toLocaleDateString(undefined, {
           month: 'short',
           year: '2-digit'
         })
-      });
+      );
     }
   }
 
