@@ -1164,3 +1164,51 @@ nav button:hover,
     height: 115px;
   }
 }
+/* ANALYTICS SECTION POLISH */
+
+#analytics {
+  padding: 24px;
+  background: linear-gradient(160deg, #151b22, #0b0e12);
+  border: 1px solid #303a45;
+}
+
+#analytics > h2 {
+  margin: 30px 0 16px;
+  padding-bottom: 12px;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid #29323c;
+}
+
+#analytics > h2:first-child {
+  margin-top: 0;
+  font-size: 23px;
+  color: var(--accent);
+}
+
+#analytics .analytics-stats {
+  margin-top: 18px;
+}
+
+#analytics .empty {
+  padding: 18px;
+  margin: 14px 0 26px;
+  background: #11161c;
+  border: 1px solid #29323c;
+  border-radius: 12px;
+}
+
+#analytics .analytics-chart {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+@media (max-width: 420px) {
+  #analytics {
+    padding: 16px;
+  }
+
+  #analytics > h2:first-child {
+    font-size: 20px;
+  }
+}
