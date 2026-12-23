@@ -748,7 +748,7 @@ async function loadWeightHistory() {
 
   } catch (error) {
     console.error('Weight history failed:', error);
-    chart.textContent = 'Could not load weight history.';
+    chart.textContent = `Error: ${error.message}`;
     history.textContent = error.message;
   }
 }
