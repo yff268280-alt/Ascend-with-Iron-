@@ -472,7 +472,7 @@ function renderAnalytics() {
   }
   const groups = new Map();
 
-  validWorkouts.forEach((w) => {
+  filteredWorkouts.forEach((w) => {
     const key = w.exercise.toLowerCase();
 
     if (!groups.has(key)) {
@@ -496,7 +496,7 @@ function renderAnalytics() {
   });
 
   const records = [...groups.values()];
-  const totalVolume = validWorkouts.reduce(
+  const totalVolume = filteredWorkouts.reduce(
     (sum, w) => sum + w.weight * w.reps, 0
   );
 
@@ -592,7 +592,7 @@ function renderAnalytics() {
     const nextDay = new Date(day);
     nextDay.setDate(nextDay.getDate() + 1);
 
-    const volume = validWorkouts
+    const volume = filteredWorkouts
       .filter(w => w.date >= day && w.date < nextDay)
       .reduce((sum, w) => sum + w.weight * w.reps, 0);
 
@@ -648,8 +648,7 @@ function renderAnalytics() {
   weekStart.setHours(0, 0, 0, 0);
   weekStart.setDate(weekStart.getDate() - 6);
 
-  const weekly = validWorkouts.filter(w => w.date >= weekStart);
-
+  const weekly = filteredWorkouts.filter(w => w.date >= weekStart);
   setText(
     'weeklyReport',
     `${weekly.length} workout records · ${Math.round(
@@ -664,8 +663,7 @@ function renderAnalytics() {
     1
   );
 
-  const monthly = validWorkouts.filter(w => w.date >= monthStart);
-
+  const monthly = filteredWorkouts.filter(w => w.date >= monthStart);
   setText(
     'monthlyReport',
     `${monthly.length} workout records · ${Math.round(
