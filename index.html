@@ -85,6 +85,26 @@
 <section id="analytics" class="panel hidden">
   <h2>Strength Analytics</h2>
 
+<div class="analytics-filters">
+  <label>
+    EXERCISE
+    <select id="analyticsExerciseFilter">
+      <option value="all">All Exercises</option>
+    </select>
+  </label>
+
+  <label>
+    TIME PERIOD
+    <select id="analyticsPeriodFilter">
+      <option value="7">Last 7 Days</option>
+      <option value="30" selected>Last 30 Days</option>
+      <option value="90">Last 3 Months</option>
+      <option value="365">Last 12 Months</option>
+      <option value="all">All Time</option>
+    </select>
+  </label>
+</div>
+
   <div class="analytics-stats">
     <article>
       <small>EXERCISES TRACKED</small>
