@@ -460,19 +460,30 @@ function getPrimaryMuscleGroup(exercise) {
   return PRIMARY_MUSCLE_GROUP[key] || 'Unclassified';
 }
 
+
 function renderMuscleAnalytics(periodWorkouts) {
   const chart = $('muscleVolumeChart');
   const breakdown = $('muscleVolumeBreakdown');
+  const balanceChart = $('muscleBalanceChart');
+
   if (!chart || !breakdown) return;
 
   const totals = new Map();
 
   periodWorkouts.forEach((workout) => {
     const groupName = getPrimaryMuscleGroup(workout.exercise);
-    const volume = workout.weight * workout.reps;
-    const current = totals.get(groupName) || { volume: 0, records: 0 };
+    const weight = Number(workout.weight) || 0;
+    const reps = Number(workout.reps) || 0;
+    const volume = weight * reps;
+
+    const current = totals.get(groupName) || {
+      volume: 0,
+      records: 0
+    };
+
     current.volume += volume;
     current.records += 1;
+
     totals.set(groupName, current);
   });
 
@@ -480,50 +491,166 @@ function renderMuscleAnalytics(periodWorkouts) {
     .map(([name, data]) => ({ name, ...data }))
     .sort((a, b) => b.volume - a.volume);
 
-  const totalVolume = groups.reduce((sum, group) => sum + group.volume, 0);
-  const classifiedGroups = groups.filter(group => group.name !== 'Unclassified');
-  const topGroup = groups.find(group => group.name !== 'Unclassified');
+  const totalVolume = groups.reduce(
+    (sum, group) => sum + group.volume,
+    0
+  );
+
+  const classifiedGroups = groups.filter(
+    group => group.name !== 'Unclassified'
+  );
+
+  const topGroup = classifiedGroups[0];
 
   setText('muscleGroupsTrained', classifiedGroups.length);
-  setText('muscleTotalVolume', Math.round(totalVolume).toLocaleString());
+  setText(
+    'muscleTotalVolume',
+    Math.round(totalVolume).toLocaleString()
+  );
   setText('topMuscleGroup', topGroup ? topGroup.name : '--');
 
   if (!groups.length || totalVolume <= 0) {
-    chart.textContent = 'No muscle volume data available for this period.';
-    breakdown.textContent = 'Log workouts to see your muscle-group breakdown.';
+    chart.textContent =
+      'No muscle volume data available for this period.';
+
+    breakdown.textContent =
+      'Log workouts to see your muscle-group breakdown.';
+
     breakdown.className = 'muscle-breakdown empty';
+
+  } else {
+    const maxVolume = Math.max(
+      ...groups.map(group => group.volume),
+      1
+    );
+
+    chart.innerHTML = groups.map(group => {
+      const percent = (group.volume / totalVolume) * 100;
+      const barWidth = (group.volume / maxVolume) * 100;
+
+      return `
+        <div class="muscle-volume-row">
+          <div class="muscle-volume-heading">
+            <strong>${esc(group.name)}</strong>
+            <span>${Math.round(group.volume).toLocaleString()} kg·reps</span>
+          </div>
+
+          <div class="muscle-volume-track"
+               role="img"
+               aria-label="${esc(group.name)}: ${percent.toFixed(1)} percent of logged volume">
+            <span style="width:${barWidth.toFixed(2)}%"></span>
+          </div>
+
+          <small class="muted">
+            ${percent.toFixed(1)}% of volume · ${group.records} workout records
+          </small>
+        </div>
+      `;
+    }).join('');
+
+    breakdown.className = 'muscle-breakdown';
+
+    breakdown.innerHTML = groups.map(group => {
+      const percent = (group.volume / totalVolume) * 100;
+
+      return `
+        <div class="entry">
+          <span>
+            <strong>${esc(group.name)}</strong>
+            <small class="muted"> · ${group.records} records</small>
+          </span>
+          <strong>${percent.toFixed(1)}%</strong>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // MUSCLE BALANCE
+
+  const pushGroups = ['Chest', 'Shoulders', 'Triceps'];
+  const pullGroups = ['Back', 'Biceps'];
+  const legsGroups = ['Quads', 'Hamstrings', 'Calves', 'Glutes'];
+
+  const getGroupVolume = (names) => {
+    return names.reduce((sum, name) => {
+      const group = totals.get(name);
+      return sum + (group ? group.volume : 0);
+    }, 0);
+  };
+
+  const pushVolume = getGroupVolume(pushGroups);
+  const pullVolume = getGroupVolume(pullGroups);
+  const legsVolume = getGroupVolume(legsGroups);
+
+  const balanceTotal = pushVolume + pullVolume + legsVolume;
+
+  const pushPercent = balanceTotal > 0
+    ? (pushVolume / balanceTotal) * 100
+    : 0;
+
+  const pullPercent = balanceTotal > 0
+    ? (pullVolume / balanceTotal) * 100
+    : 0;
+
+  const legsPercent = balanceTotal > 0
+    ? (legsVolume / balanceTotal) * 100
+    : 0;
+
+  setText('musclePushVolume', `${pushPercent.toFixed(1)}%`);
+  setText('musclePullVolume', `${pullPercent.toFixed(1)}%`);
+  setText('muscleLegsVolume', `${legsPercent.toFixed(1)}%`);
+
+  if (!balanceChart) return;
+
+  if (balanceTotal <= 0) {
+    balanceChart.className = 'muscle-balance-chart empty';
+    balanceChart.textContent =
+      'Log classified exercises to see your Push, Pull and Legs distribution.';
     return;
   }
 
-  const maxVolume = Math.max(...groups.map(group => group.volume), 1);
-  chart.innerHTML = groups.map(group => {
-    const percent = totalVolume > 0 ? (group.volume / totalVolume) * 100 : 0;
-    const barWidth = (group.volume / maxVolume) * 100;
-    return `
-      <div class="muscle-volume-row">
-        <div class="muscle-volume-heading">
-          <strong>${esc(group.name)}</strong>
-          <span>${Math.round(group.volume).toLocaleString()} kg·reps</span>
-        </div>
-        <div class="muscle-volume-track" role="img" aria-label="${esc(group.name)}: ${percent.toFixed(1)} percent of logged volume">
-          <span style="width:${barWidth.toFixed(2)}%"></span>
-        </div>
-        <small class="muted">${percent.toFixed(1)}% of volume · ${group.records} workout records</small>
-      </div>
-    `;
-  }).join('');
+  const balanceGroups = [
+    {
+      name: 'Push',
+      volume: pushVolume,
+      percent: pushPercent
+    },
+    {
+      name: 'Pull',
+      volume: pullVolume,
+      percent: pullPercent
+    },
+    {
+      name: 'Legs',
+      volume: legsVolume,
+      percent: legsPercent
+    }
+  ];
 
-  breakdown.className = 'muscle-breakdown';
-  breakdown.innerHTML = groups.map(group => {
-    const percent = totalVolume > 0 ? (group.volume / totalVolume) * 100 : 0;
-    return `
-      <div class="entry">
-        <span><strong>${esc(group.name)}</strong><small class="muted"> · ${group.records} records</small></span>
-        <strong>${percent.toFixed(1)}%</strong>
+  balanceChart.className = 'muscle-balance-chart';
+
+  balanceChart.innerHTML = balanceGroups.map(group => `
+    <div class="muscle-balance-row">
+
+      <div class="muscle-volume-heading">
+        <strong>${group.name}</strong>
+        <span>${group.percent.toFixed(1)}%</span>
       </div>
-    `;
-  }).join('');
+
+      <div class="muscle-volume-track"
+           role="img"
+           aria-label="${group.name}: ${group.percent.toFixed(1)} percent">
+        <span style="width:${group.percent.toFixed(2)}%"></span>
+      </div>
+
+      <small class="muted">
+        ${Math.round(group.volume).toLocaleString()} kg·reps
+      </small>
+
+    </div>
+  `).join('');
 }
+
 
 function renderAnalytics() {
   const validWorkouts = workouts
