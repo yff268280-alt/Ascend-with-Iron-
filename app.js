@@ -1438,7 +1438,77 @@ continueButton.addEventListener('click', () => {
       msg('Update failed: ' + error.message);
     }
   }
+// LOG NEW PERFORMANCE
 
+async function logNewPerformance(localId) {
+  const workout = workouts.find(
+    item => item.local_id === localId
+  );
+
+  if (!workout) return;
+
+  const weightText = prompt(
+    'Enter new performance weight (kg):',
+    String(workout.weight)
+  );
+
+  if (weightText === null) return;
+
+  const repsText = prompt(
+    'Enter new reps:',
+    String(workout.reps)
+  );
+
+  if (repsText === null) return;
+
+  const weight = Number(weightText);
+  const reps = Number(repsText);
+
+  if (
+    !Number.isFinite(weight) ||
+    weight < 0 ||
+    !Number.isInteger(reps) ||
+    reps < 1 ||
+    reps > 100
+  ) {
+    msg('Enter valid weight and reps.');
+    return;
+  }
+
+  const newWorkout = {
+    local_id: makeId(),
+    exercise: workout.exercise,
+    weight,
+    reps,
+    date: new Date().toISOString()
+  };
+
+  workouts.unshift(newWorkout);
+
+  if (!saveWorkouts()) {
+    workouts = workouts.filter(
+      item => item.local_id !== newWorkout.local_id
+    );
+    return;
+  }
+
+  render();
+
+  try {
+    const session = await getSession();
+
+    if (session) {
+      await syncWorkouts();
+      await loadPlayerStats();
+    }
+
+    msg('New performance recorded successfully.');
+
+  } catch (error) {
+    console.error('New performance failed:', error);
+    msg('Performance saved locally. Cloud sync failed.');
+  }
+}
   // DELETE WORKOUT
 
   async function deleteWorkout(localId) {
@@ -1504,7 +1574,9 @@ continueButton.addEventListener('click', () => {
       if (action === 'edit') {
         await editWorkout(localId);
       }
-
+if (action === 'log') {
+  await logNewPerformance(localId);
+}
       if (action === 'delete') {
         await deleteWorkout(localId);
       }
