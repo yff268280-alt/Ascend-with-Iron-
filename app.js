@@ -1502,12 +1502,13 @@ async function logNewPerformance(localId) {
   }
 
   const newWorkout = {
-    local_id: makeId(),
-    exercise: workout.exercise,
-    weight,
-    reps,
-    date: new Date().toISOString()
-  };
+  local_id: makeId(),
+  parent_local_id: workout.parent_local_id || workout.local_id,
+  exercise: workout.exercise,
+  weight,
+  reps,
+  date: new Date().toISOString()
+};
 
   workouts.unshift(newWorkout);
 
