@@ -264,6 +264,8 @@ if (tabName === 'profile') loadPlayerStats();
 if (tabName === 'settings') loadPlayerStats();
 
 if (tabName === 'analytics') {
+  renderAnalytics();
+
   loadPlayerStats().then(() => {
     loadWeightHistory();
   });
