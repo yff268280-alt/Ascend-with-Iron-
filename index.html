@@ -8,7 +8,7 @@
   <meta name="description" content="ASCEND WITH IRON — training log, strength progression and global leaderboard">
   <title>ASCEND WITH IRON</title>
   <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=20261223-2">
+  <link rel="stylesheet" href="style.css?v=20261223-2">
 </head>
 <body>
 
@@ -54,56 +54,57 @@
 
   <h2>Recent training</h2>
   <div id="recent" class="empty">No workouts logged yet.</div>
+
   <!-- ANALYTICS SUMMARY -->
-<div id="dashboardAnalytics" class="analytics-summary">
-  <h2>Strength Overview</h2>
+  <div id="dashboardAnalytics" class="analytics-summary">
+    <h2>Strength Overview</h2>
 
-  <div class="analytics-stats">
-    <article>
-      <small>EXERCISES TRACKED</small>
-      <strong id="analyticsExercises">0</strong>
-    </article>
+    <div class="analytics-stats">
+      <article>
+        <small>EXERCISES TRACKED</small>
+        <strong id="analyticsExercises">0</strong>
+      </article>
 
-    <article>
-      <small>PERSONAL RECORDS</small>
-      <strong id="analyticsRecords">0</strong>
-    </article>
+      <article>
+        <small>PERSONAL RECORDS</small>
+        <strong id="analyticsRecords">0</strong>
+      </article>
 
-    <article>
-      <small>TOTAL VOLUME</small>
-      <strong id="analyticsVolume">0</strong>
-    </article>
+      <article>
+        <small>TOTAL VOLUME</small>
+        <strong id="analyticsVolume">0</strong>
+      </article>
+    </div>
+
+    <button class="tab" data-tab="analytics">
+      VIEW FULL ANALYTICS →
+    </button>
   </div>
-
-  <button class="tab" data-tab="analytics">
-    VIEW FULL ANALYTICS →
-  </button>
-</div>
 </section>
 
 <!-- ANALYTICS -->
 <section id="analytics" class="panel hidden">
   <h2>Strength Analytics</h2>
 
-<div class="analytics-filters">
-  <label>
-    EXERCISE
-    <select id="analyticsExerciseFilter">
-      <option value="all">All Exercises</option>
-    </select>
-  </label>
+  <div class="analytics-filters">
+    <label>
+      EXERCISE
+      <select id="analyticsExerciseFilter">
+        <option value="all">All Exercises</option>
+      </select>
+    </label>
 
-  <label>
-    TIME PERIOD
-    <select id="analyticsPeriodFilter">
-      <option value="7">Last 7 Days</option>
-      <option value="30" selected>Last 30 Days</option>
-      <option value="90">Last 3 Months</option>
-      <option value="365">Last 12 Months</option>
-      <option value="all">All Time</option>
-    </select>
-  </label>
-</div>
+    <label>
+      TIME PERIOD
+      <select id="analyticsPeriodFilter">
+        <option value="7">Last 7 Days</option>
+        <option value="30" selected>Last 30 Days</option>
+        <option value="90">Last 3 Months</option>
+        <option value="365">Last 12 Months</option>
+        <option value="all">All Time</option>
+      </select>
+    </label>
+  </div>
 
   <div class="analytics-stats">
     <article>
@@ -132,46 +133,99 @@
     No volume data available yet.
   </div>
 
+  <!-- MUSCLE ANALYTICS -->
   <h2>Muscle Analytics</h2>
   <p class="muted tiny muscle-note">
     Training volume by primary muscle group. Based on logged weight × reps; each workout record is treated as one logged set.
   </p>
+
   <div class="analytics-stats muscle-stats">
     <article>
       <small>MUSCLE GROUPS TRAINED</small>
       <strong id="muscleGroupsTrained">0</strong>
     </article>
+
     <article>
       <small>TOTAL LOGGED VOLUME</small>
       <strong id="muscleTotalVolume">0</strong>
     </article>
+
     <article>
       <small>TOP MUSCLE GROUP</small>
       <strong id="topMuscleGroup">--</strong>
     </article>
   </div>
+
   <div id="muscleVolumeChart" class="analytics-chart muscle-volume-chart">
     No muscle volume data available yet.
   </div>
+
   <div id="muscleVolumeBreakdown" class="muscle-breakdown empty">
     No muscle breakdown available yet.
   </div>
 
+  <!-- MUSCLE BALANCE -->
+  <section class="muscle-balance-section">
+
+    <div class="muscle-balance-heading">
+      <div>
+        <h2>Muscle Balance</h2>
+        <p class="muted tiny muscle-note">
+          Training volume distribution across Push, Pull and Legs.
+        </p>
+      </div>
+      <span class="muscle-balance-label">BALANCE</span>
+    </div>
+
+    <div class="analytics-stats muscle-balance-stats">
+
+      <article>
+        <small>PUSH VOLUME</small>
+        <strong id="musclePushVolume">0%</strong>
+      </article>
+
+      <article>
+        <small>PULL VOLUME</small>
+        <strong id="musclePullVolume">0%</strong>
+      </article>
+
+      <article>
+        <small>LEGS VOLUME</small>
+        <strong id="muscleLegsVolume">0%</strong>
+      </article>
+
+    </div>
+
+    <div id="muscleBalanceChart" class="muscle-balance-chart empty">
+      Log workouts to see your training distribution.
+    </div>
+
+    <p class="muted tiny muscle-balance-note">
+      Distribution is calculated from logged weight × reps.
+      Unclassified exercises are excluded from the balance percentages.
+    </p>
+
+  </section>
+
+  <!-- PERSONAL RECORDS -->
   <h2>Personal Records</h2>
   <div id="personalRecords" class="empty">
     No personal records yet.
   </div>
 
+  <!-- WEEKLY REPORT -->
   <h2>Weekly Report</h2>
   <div id="weeklyReport" class="empty">
     No weekly data available yet.
   </div>
 
+  <!-- MONTHLY REPORT -->
   <h2>Monthly Report</h2>
   <div id="monthlyReport" class="empty">
     No monthly data available yet.
   </div>
-  
+
+  <!-- WEIGHT PROGRESS -->
   <h2>Weight Progress</h2>
 
   <div class="analytics-stats">
@@ -194,7 +248,7 @@
   <div id="weightHistory" class="empty">
     No weight records yet.
   </div>
-  
+
 </section>
 
 <!-- WORKOUTS -->
@@ -383,7 +437,6 @@
 
 </section>
 
-
 <!-- SETTINGS -->
 <section id="settings" class="panel hidden">
 
@@ -473,7 +526,6 @@
   </button>
 
 </section>
-
 
 <!-- ACCOUNT -->
 <section id="account" class="panel hidden">
