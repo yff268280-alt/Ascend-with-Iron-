@@ -298,7 +298,7 @@ if (tabName === 'analytics') {
 
   // RENDER WORKOUT HISTORY
 
-  function renderHistory() {
+    function renderHistory() {
     const history = $('workoutHistory');
 
     if (!history) return;
@@ -311,53 +311,88 @@ if (tabName === 'analytics') {
 
     history.className = '';
 
-    history.innerHTML = workouts.map((workout) => `
-      <div class="workout-card" data-id="${esc(workout.local_id)}">
+    const allIds = new Set(
+      workouts.map(w => w.local_id)
+    );
 
-        <div class="workout-info">
-          <strong>${esc(workout.exercise)}</strong>
+    // Keep original exercises as the main cards.
+    const mainWorkouts = workouts.filter(workout =>
+      !workout.parent_local_id ||
+      !allIds.has(workout.parent_local_id)
+    );
 
-          <div class="muted">
-            ${Number(workout.weight) || 0} kg ×
-            ${Number(workout.reps) || 0} reps
+    history.innerHTML = mainWorkouts.map(main => {
+      const performances = workouts
+        .filter(workout =>
+          workout.local_id === main.local_id ||
+          workout.parent_local_id === main.local_id
+        )
+        .sort((a, b) =>
+          new Date(b.date || 0) - new Date(a.date || 0)
+        );
+
+      return `
+        <div class="workout-card" data-id="${esc(main.local_id)}">
+
+          <div class="workout-info">
+            <strong>${esc(main.exercise)}</strong>
+
+            <div class="muted">
+              ${performances.length} performance records
+            </div>
+
+            <div class="performance-history">
+              ${performances.map(performance => `
+                <div class="entry">
+                  <div>
+                    <strong>
+                      ${Number(performance.weight) || 0} kg ×
+                      ${Number(performance.reps) || 0} reps
+                    </strong>
+
+                    <small class="muted">
+                      ${performance.date
+                        ? new Date(performance.date).toLocaleDateString()
+                        : ''}
+                    </small>
+                  </div>
+
+                  <div class="workout-actions">
+                    <button
+                      type="button"
+                      class="secondary"
+                      data-action="edit"
+                      data-id="${esc(performance.local_id)}">
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      class="secondary"
+                      data-action="delete"
+                      data-id="${esc(performance.local_id)}">
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
 
-          <small class="muted">
-            ${workout.date
-              ? new Date(workout.date).toLocaleDateString()
-              : ''}
-          </small>
+          <div class="workout-actions">
+            <button
+              type="button"
+              class="secondary"
+              data-action="log"
+              data-id="${esc(main.local_id)}">
+              + Log New Performance
+            </button>
+          </div>
+
         </div>
-
-        <div class="workout-actions">
-          <button
-            type="button"
-            class="secondary"
-            data-action="edit"
-            data-id="${esc(workout.local_id)}">
-            Edit
-          </button>
-
-          <button
-  type="button"
-  class="secondary"
-  data-action="log"
-  data-id="${esc(workout.local_id)}">
-  + Log New Performance
-</button>
-
-<button
-  type="button"
-  class="secondary"
-  data-action="delete"
-  data-id="${esc(workout.local_id)}">
-  Delete
-</button>
-        </div>
-
-      </div>
-    `).join('');
-  }
+      `;
+    }).join('');
+    }
 
 
 function render() {
