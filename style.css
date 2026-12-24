@@ -2030,16 +2030,16 @@ select:focus-visible {
 
 @media (max-width: 420px) {
   .brand-mark {
-    width: 39px;
-    height: 39px;
+    width: 32px;
+    height: 32px;
   }
 
   .brand-lockup {
-    gap: 7px;
+    gap: 6px;
   }
 
   .brand {
-    font-size: 11px;
-    letter-spacing: 1px;
+    font-size: 9px;
+    letter-spacing: 0.7px;
   }
 }
