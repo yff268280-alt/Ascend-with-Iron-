@@ -31,7 +31,7 @@ function getDeletedStorageKey() {
 
   function readWorkouts() {
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || '[]');
+      const saved = JSON.parse(localStorage.getItem(getWorkoutStorageKey()) || '[]');
       return Array.isArray(saved) ? saved : [];
     } catch (error) {
       console.error(error);
@@ -41,7 +41,7 @@ function getDeletedStorageKey() {
 
   function readDeletedIds() {
     try {
-      const saved = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+      const saved = JSON.parse(localStorage.getItem(getDeletedStorageKey()) || '[]');
       return Array.isArray(saved) ? saved : [];
     } catch (error) {
       return [];
@@ -114,7 +114,7 @@ function getDeletedStorageKey() {
 
   function saveWorkouts() {
     try {
-      localStorage.setItem(KEY, JSON.stringify(workouts));
+      localStorage.setItem(getWorkoutStorageKey(), JSON.stringify(workouts));
       return true;
     } catch (error) {
       console.error(error);
@@ -125,7 +125,7 @@ function getDeletedStorageKey() {
 
   function saveDeletedIds() {
     try {
-      localStorage.setItem(DELETED_KEY, JSON.stringify(deletedIds));
+      localStorage.setItem(getDeletedStorageKey(), JSON.stringify(deletedIds));
     } catch (error) {
       console.error(error);
     }
@@ -408,6 +408,123 @@ function render() {
 renderAnalytics();
 }
   
+const PRIMARY_MUSCLE_GROUP = {
+  'bench press': 'Chest',
+  'incline bench press': 'Chest',
+  'decline bench press': 'Chest',
+  'dumbbell bench press': 'Chest',
+  'incline dumbbell press': 'Chest',
+  'chest fly': 'Chest',
+  'cable crossover': 'Chest',
+  'chest press machine': 'Chest',
+  'push-ups': 'Chest',
+  'pull-ups': 'Back',
+  'lat pulldown': 'Back',
+  'barbell row': 'Back',
+  'dumbbell row': 'Back',
+  'seated cable row': 'Back',
+  't-bar row': 'Back',
+  'deadlift': 'Back',
+  'straight arm pulldown': 'Back',
+  'shoulder press': 'Shoulders',
+  'dumbbell shoulder press': 'Shoulders',
+  'military press': 'Shoulders',
+  'lateral raise': 'Shoulders',
+  'front raise': 'Shoulders',
+  'rear delt fly': 'Shoulders',
+  'face pull': 'Shoulders',
+  'barbell curl': 'Biceps',
+  'dumbbell curl': 'Biceps',
+  'hammer curl': 'Biceps',
+  'preacher curl': 'Biceps',
+  'concentration curl': 'Biceps',
+  'cable curl': 'Biceps',
+  'triceps pushdown': 'Triceps',
+  'overhead triceps extension': 'Triceps',
+  'skull crushers': 'Triceps',
+  'close grip bench press': 'Triceps',
+  'dips': 'Triceps',
+  'squat': 'Quads',
+  'leg press': 'Quads',
+  'leg extension': 'Quads',
+  'lunges': 'Quads',
+  'bulgarian split squat': 'Quads',
+  'leg curl': 'Hamstrings',
+  'romanian deadlift': 'Hamstrings',
+  'calf raise': 'Calves',
+  'hip thrust': 'Glutes'
+};
+
+function getPrimaryMuscleGroup(exercise) {
+  const key = String(exercise || '').trim().toLowerCase();
+  return PRIMARY_MUSCLE_GROUP[key] || 'Unclassified';
+}
+
+function renderMuscleAnalytics(periodWorkouts) {
+  const chart = $('muscleVolumeChart');
+  const breakdown = $('muscleVolumeBreakdown');
+  if (!chart || !breakdown) return;
+
+  const totals = new Map();
+
+  periodWorkouts.forEach((workout) => {
+    const groupName = getPrimaryMuscleGroup(workout.exercise);
+    const volume = workout.weight * workout.reps;
+    const current = totals.get(groupName) || { volume: 0, records: 0 };
+    current.volume += volume;
+    current.records += 1;
+    totals.set(groupName, current);
+  });
+
+  const groups = [...totals.entries()]
+    .map(([name, data]) => ({ name, ...data }))
+    .sort((a, b) => b.volume - a.volume);
+
+  const totalVolume = groups.reduce((sum, group) => sum + group.volume, 0);
+  const classifiedGroups = groups.filter(group => group.name !== 'Unclassified');
+  const topGroup = groups.find(group => group.name !== 'Unclassified');
+
+  setText('muscleGroupsTrained', classifiedGroups.length);
+  setText('muscleTotalVolume', Math.round(totalVolume).toLocaleString());
+  setText('topMuscleGroup', topGroup ? topGroup.name : '--');
+
+  if (!groups.length || totalVolume <= 0) {
+    chart.textContent = 'No muscle volume data available for this period.';
+    breakdown.textContent = 'Log workouts to see your muscle-group breakdown.';
+    breakdown.className = 'muscle-breakdown empty';
+    return;
+  }
+
+  const maxVolume = Math.max(...groups.map(group => group.volume), 1);
+  chart.innerHTML = groups.map(group => {
+    const percent = totalVolume > 0 ? (group.volume / totalVolume) * 100 : 0;
+    const barWidth = (group.volume / maxVolume) * 100;
+    return `
+      <div class="muscle-volume-row">
+        <div class="muscle-volume-heading">
+          <strong>${esc(group.name)}</strong>
+          <span>${Math.round(group.volume).toLocaleString()} kg·reps</span>
+        </div>
+        <div class="muscle-volume-track" role="img" aria-label="${esc(group.name)}: ${percent.toFixed(1)} percent of logged volume">
+          <span style="width:${barWidth.toFixed(2)}%"></span>
+        </div>
+        <small class="muted">${percent.toFixed(1)}% of volume · ${group.records} workout records</small>
+      </div>
+    `;
+  }).join('');
+
+  breakdown.className = 'muscle-breakdown';
+  breakdown.innerHTML = groups.map(group => {
+    const percent = totalVolume > 0 ? (group.volume / totalVolume) * 100 : 0;
+    return `
+      <div class="entry">
+        <span><strong>${esc(group.name)}</strong><small class="muted"> · ${group.records} records</small></span>
+        <strong>${percent.toFixed(1)}%</strong>
+      </div>
+    `;
+  }).join('');
+}
+
 function renderAnalytics() {
   const validWorkouts = workouts
     .map((w) => ({
@@ -466,13 +583,7 @@ function renderAnalytics() {
   const selectedExercise = exerciseFilter?.value || 'all';
   const selectedPeriod = periodFilter?.value || '30';
 
-  let filteredWorkouts = [...validWorkouts];
-
-  if (selectedExercise !== 'all') {
-    filteredWorkouts = filteredWorkouts.filter(
-      w => w.exercise.toLowerCase() === selectedExercise
-    );
-  }
+  let periodWorkouts = [...validWorkouts];
 
   if (selectedPeriod !== 'all') {
     const days = Number(selectedPeriod);
@@ -480,8 +591,20 @@ function renderAnalytics() {
     startDate.setHours(0, 0, 0, 0);
     startDate.setDate(startDate.getDate() - days + 1);
 
-    filteredWorkouts = filteredWorkouts.filter(
+    periodWorkouts = periodWorkouts.filter(
       w => w.date >= startDate
+    );
+  }
+
+  // Muscle analytics follows the selected time period but always includes
+  // every exercise, independently of the single-exercise strength filter.
+  renderMuscleAnalytics(periodWorkouts);
+
+  let filteredWorkouts = [...periodWorkouts];
+
+  if (selectedExercise !== 'all') {
+    filteredWorkouts = filteredWorkouts.filter(
+      w => w.exercise.toLowerCase() === selectedExercise
     );
   }
   const groups = new Map();
