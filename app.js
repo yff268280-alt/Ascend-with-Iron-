@@ -1936,7 +1936,7 @@ async function syncWorkouts() {
         saveWorkouts();
       }
 
-            // 2. Fetch existing cloud records.
+      // 2. Fetch existing cloud records.
       const { data: cloudWorkouts, error } = await supabase
         .from('workouts')
         .select('local_id,parent_local_id,exercise,weight,reps,performed_at')
@@ -1974,7 +1974,7 @@ async function syncWorkouts() {
         if (uploadError) throw uploadError;
       }
 
-      // 5. Download the complete cloud history.
+      // 5. Download complete cloud history.
       const { data: finalWorkouts, error: finalError } =
         await supabase
           .from('workouts')
@@ -1984,7 +1984,7 @@ async function syncWorkouts() {
 
       if (finalError) throw finalError;
 
-      // 6. Rebuild local history from the complete cloud data.
+      // 6. Rebuild local history.
       workouts = (finalWorkouts || []).map(workout => ({
         local_id: workout.local_id,
         parent_local_id: workout.parent_local_id || null,
@@ -1997,6 +1997,21 @@ async function syncWorkouts() {
       if (!saveWorkouts()) {
         throw new Error('Could not save workouts locally.');
       }
+
+      render();
+      msg('Cloud sync completed successfully.');
+
+    } catch (error) {
+      console.error('Cloud sync failed:', error);
+      msg('Cloud sync failed: ' + error.message);
+
+    } finally {
+      syncPromise = null;
+    }
+  })();
+
+  return syncPromise;
+}
 
   // ADD WORKOUT
 
