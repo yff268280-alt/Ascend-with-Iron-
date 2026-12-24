@@ -1573,15 +1573,24 @@ async function logNewPerformance(localId) {
 }
   // DELETE WORKOUT
 
-  async function deleteWorkout(localId) {
+    async function deleteWorkout(localId) {
     const workout = workouts.find(
-      (item) => item.local_id === localId
+      item => item.local_id === localId
     );
 
     if (!workout) return;
 
+    const idsToDelete = workout.parent_local_id
+      ? [localId]
+      : workouts
+          .filter(item =>
+            item.local_id === localId ||
+            item.parent_local_id === localId
+          )
+          .map(item => item.local_id);
+
     if (!confirm(
-      'Are you sure you want to delete this workout?'
+      'Are you sure you want to delete this performance?'
     )) return;
 
     try {
@@ -1592,23 +1601,30 @@ async function logNewPerformance(localId) {
           .from('workouts')
           .delete()
           .eq('user_id', session.user.id)
-          .eq('local_id', localId);
+          .in('local_id', idsToDelete);
 
         if (error) throw error;
 
-      } else if (!deletedIds.includes(localId)) {
-        deletedIds.push(localId);
+      } else {
+        idsToDelete.forEach(id => {
+          if (!deletedIds.includes(id)) {
+            deletedIds.push(id);
+          }
+        });
+
         saveDeletedIds();
       }
 
+      const removedIds = new Set(idsToDelete);
+
       workouts = workouts.filter(
-        (item) => item.local_id !== localId
+        item => !removedIds.has(item.local_id)
       );
 
       saveWorkouts();
       render();
 
-      msg('Workout deleted successfully.');
+      msg('Performance deleted successfully.');
 
       if (session) {
         await loadPlayerStats();
@@ -1618,7 +1634,7 @@ async function logNewPerformance(localId) {
       console.error('Workout deletion failed:', error);
       msg('Delete failed: ' + error.message);
     }
-  }
+    }
 
   // HISTORY BUTTONS
 
