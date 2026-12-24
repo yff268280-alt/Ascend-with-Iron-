@@ -2028,43 +2028,28 @@ select:focus-visible {
   color: var(--accent, #d6ff35);
 }
 
-@media (max-width: 420px) {
-  .brand-mark {
-    width: 25px;
-    height: 25px;
-  }
-
-  .brand-lockup {
-    gap: 4px;
-  }
-
-  .brand {
-    font-size: 7px;
-    letter-spacing: 0.3px;
-  }
-}
 @media screen and (max-width: 600px) {
   header {
-    height: 48px !important;
-    padding: 0 8px !important;
-    gap: 4px !important;
+    height: 56px !important;
+    padding: 0 12px !important;
+    gap: 8px !important;
   }
 
   .brand-lockup {
-    gap: 2px !important;
+    gap: 5px !important;
   }
 
   .brand-mark {
-    width: 18px !important;
-    height: 18px !important;
+    width: 30px !important;
+    height: 30px !important;
   }
 
   header .brand {
-    font-size: 6px !important;
-    letter-spacing: 0 !important;
+    font-size: 10px !important;
+    letter-spacing: 0.5px !important;
   }
 
   #authStatus {
-    font-size: 8px !important;
+    font-size: 10px !important;
   }
 }
