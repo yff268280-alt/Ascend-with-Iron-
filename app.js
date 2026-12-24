@@ -2199,7 +2199,35 @@ const selectedExercise = exerciseSelect?.value || '';
       }
     });
   }
+// GOOGLE SIGN IN
 
+const googleSigninButton = $('googleSignin');
+
+if (googleSigninButton) {
+  googleSigninButton.addEventListener('click', async () => {
+    if (!supabase) {
+      msg('Configure Supabase first.');
+      return;
+    }
+
+    googleSigninButton.disabled = true;
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin + window.location.pathname
+        }
+      });
+
+      if (error) throw error;
+
+    } catch (error) {
+      msg(error.message || 'Google sign-in failed.');
+      googleSigninButton.disabled = false;
+    }
+  });
+}
   // SIGN OUT
 
   async function signOutUser() {
