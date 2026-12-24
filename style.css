@@ -2002,3 +2002,44 @@ select:focus-visible {
     font-size: 9px;
   }
 }
+/* OFFICIAL AWI BRAND */
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(214,255,53,.18));
+}
+
+.brand {
+  font-weight: 950;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+
+.brand span {
+  color: var(--accent, #d6ff35);
+}
+
+@media (max-width: 420px) {
+  .brand-mark {
+    width: 39px;
+    height: 39px;
+  }
+
+  .brand-lockup {
+    gap: 7px;
+  }
+
+  .brand {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+}
