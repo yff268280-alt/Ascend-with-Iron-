@@ -4,8 +4,22 @@
 
   const $ = (id) => document.getElementById(id);
 
-  const KEY = 'itp_workouts_v1';
-  const DELETED_KEY = 'itp_deleted_workouts_v1';
+  const LEGACY_KEY = 'itp_workouts_v1';
+const LEGACY_DELETED_KEY = 'itp_deleted_workouts_v1';
+
+let currentStorageUserId = null;
+
+function getWorkoutStorageKey() {
+  return currentStorageUserId
+    ? `itp_workouts_v1_${currentStorageUserId}`
+    : LEGACY_KEY;
+}
+
+function getDeletedStorageKey() {
+  return currentStorageUserId
+    ? `itp_deleted_workouts_v1_${currentStorageUserId}`
+    : LEGACY_DELETED_KEY;
+}
 
   const REDIRECT_URL =
     'https://yff268280-alt.github.io/iron-track-pro/';
