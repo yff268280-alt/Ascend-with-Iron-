@@ -1800,3 +1800,82 @@ select:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* MUSCLE ANALYTICS */
+.muscle-note {
+  margin-top: -7px;
+  line-height: 1.6;
+}
+
+.muscle-stats article:last-child strong {
+  font-size: 17px;
+}
+
+.muscle-volume-chart {
+  display: grid;
+  gap: 20px;
+}
+
+.muscle-volume-row {
+  display: grid;
+  gap: 8px;
+}
+
+.muscle-volume-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.muscle-volume-heading span {
+  color: var(--text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.muscle-volume-track {
+  height: 10px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #252d36;
+}
+
+.muscle-volume-track span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #91b800, var(--accent));
+  box-shadow: 0 0 12px rgba(214, 255, 53, .16);
+}
+
+.muscle-volume-row > small {
+  font-size: 11px;
+}
+
+.muscle-breakdown {
+  margin: -12px 0 28px;
+  padding: 4px 16px;
+  border: 1px solid #29323c;
+  border-radius: 14px;
+  background: #11161c;
+}
+
+.muscle-breakdown .entry {
+  padding: 13px 0;
+}
+
+@media (max-width: 420px) {
+  .muscle-volume-heading {
+    font-size: 12px;
+  }
+
+  .muscle-stats article:last-child strong {
+    font-size: 14px;
+  }
+}
+
