@@ -3,7 +3,25 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  // TEMPORARY RUNTIME DIAGNOSTICS
+  function showRuntimeDiagnostic(message) {
+    const target = document.getElementById('message');
+    if (target) target.textContent = 'Diagnostic: ' + message;
+    console.error('[ASCEND DIAGNOSTIC]', message);
+  }
 
+  window.addEventListener('error', (event) => {
+    const detail = event.message || 'Unknown JavaScript error';
+    const location = event.lineno ? ' (line ' + event.lineno + ')' : '';
+    showRuntimeDiagnostic(detail + location);
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    showRuntimeDiagnostic(
+      reason && reason.message ? reason.message : String(reason || 'Unhandled promise rejection')
+    );
+  });
   const LEGACY_KEY = 'itp_workouts_v1';
 const LEGACY_DELETED_KEY = 'itp_deleted_workouts_v1';
 
