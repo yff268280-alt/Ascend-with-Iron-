@@ -1596,63 +1596,69 @@ if (profileSettingsForm) {
           } else {
             const { data, error } = await supabase
               .from('workouts')
-              .insert(row)
-              .select('id,local_id,exercise,weight,reps,performed_at')
-              .single();
+// CLOUD SYNCHRONIZATION
 
-            if (error) throw error;
+async function syncWorkouts() {
+  if (!supabase) return;
+  if (syncPromise) return syncPromise;
 
-            cloudMap.set(localId, [data]);
-          }
-        }
+  syncPromise = (async () => {
+    try {
+      const session = await getSession();
+      if (!session) return;
 
-        // 6. Download the final cloud state.
+      const userId = session.user.id;
 
-        const { data: cloudWorkouts, error: downloadError } =
-          await supabase
-            .from('workouts')
-            .select('local_id,exercise,weight,reps,performed_at')
-            .eq('user_id', userId)
-            .order('performed_at', { ascending: false });
+      // 1. Download this user's cloud workouts first.
+      const { data: cloudWorkouts, error } = await supabase
+        .from('workouts')
+        .select('local_id,exercise,weight,reps,performed_at')
+        .eq('user_id', userId)
+        .order('performed_at', { ascending: false });
 
-        if (downloadError) throw downloadError;
+      if (error) throw error;
 
-        // 7. Rebuild local data from cloud records.
+      // 2. Rebuild local workouts using cloud data only.
+      const merged = new Map();
 
-        const merged = new Map();
+      (cloudWorkouts || []).forEach((workout) => {
+        if (!workout.local_id) return;
 
-        (cloudWorkouts || []).forEach((workout) => {
-          if (!workout.local_id) return;
-
-          merged.set(workout.local_id, {
-            local_id: workout.local_id,
-            exercise: workout.exercise,
-            weight: Number(workout.weight) || 0,
-            reps: Number(workout.reps) || 0,
-            date: workout.performed_at
-          });
+        merged.set(workout.local_id, {
+          local_id: workout.local_id,
+          exercise: workout.exercise,
+          weight: Number(workout.weight) || 0,
+          reps: Number(workout.reps) || 0,
+          date: workout.performed_at
         });
+      });
 
-        workouts = Array.from(merged.values()).sort((a, b) =>
-          new Date(b.date || 0) - new Date(a.date || 0)
-        );
+      workouts = Array.from(merged.values());
 
-        saveWorkouts();
-        render();
+      // 3. Clear old local deletion records.
+      deletedIds = [];
+      saveDeletedIds();
 
-        msg('Cloud sync completed successfully.');
-
-      } catch (error) {
-        console.error('Workout sync failed:', error);
-        msg('Cloud sync failed: ' + error.message);
-
-      } finally {
-        syncPromise = null;
+      // 4. Save the cloud state locally.
+      if (!saveWorkouts()) {
+        throw new Error('Could not save cloud workouts locally.');
       }
-    })();
 
-    return syncPromise;
-  }
+      render();
+
+      msg('Cloud sync completed successfully.');
+
+    } catch (error) {
+      console.error('Workout sync failed:', error);
+      msg('Cloud sync failed: ' + error.message);
+
+    } finally {
+      syncPromise = null;
+    }
+  })();
+
+  return syncPromise;
+}
 
   // ADD WORKOUT
 
