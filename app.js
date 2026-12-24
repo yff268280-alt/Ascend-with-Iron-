@@ -1885,10 +1885,10 @@ async function syncWorkouts() {
         saveWorkouts();
       }
 
-      // 2. Fetch existing cloud records.
+            // 2. Fetch existing cloud records.
       const { data: cloudWorkouts, error } = await supabase
         .from('workouts')
-        .select('local_id,exercise,weight,reps,performed_at')
+        .select('local_id,parent_local_id,exercise,weight,reps,performed_at')
         .eq('user_id', userId);
 
       if (error) throw error;
@@ -1909,6 +1909,7 @@ async function syncWorkouts() {
         const rows = pendingWorkouts.map(workout => ({
           user_id: userId,
           local_id: workout.local_id,
+          parent_local_id: workout.parent_local_id || null,
           exercise: workout.exercise,
           weight: Number(workout.weight) || 0,
           reps: Number(workout.reps) || 0,
@@ -1926,7 +1927,7 @@ async function syncWorkouts() {
       const { data: finalWorkouts, error: finalError } =
         await supabase
           .from('workouts')
-          .select('local_id,exercise,weight,reps,performed_at')
+          .select('local_id,parent_local_id,exercise,weight,reps,performed_at')
           .eq('user_id', userId)
           .order('performed_at', { ascending: false });
 
@@ -1935,6 +1936,7 @@ async function syncWorkouts() {
       // 6. Rebuild local history from the complete cloud data.
       workouts = (finalWorkouts || []).map(workout => ({
         local_id: workout.local_id,
+        parent_local_id: workout.parent_local_id || null,
         exercise: workout.exercise,
         weight: Number(workout.weight) || 0,
         reps: Number(workout.reps) || 0,
@@ -1944,21 +1946,6 @@ async function syncWorkouts() {
       if (!saveWorkouts()) {
         throw new Error('Could not save workouts locally.');
       }
-
-      render();
-      msg('Cloud sync completed successfully.');
-
-    } catch (error) {
-      console.error('Workout sync failed:', error);
-      msg('Cloud sync failed: ' + error.message);
-
-    } finally {
-      syncPromise = null;
-    }
-  })();
-
-  return syncPromise;
-}
 
   // ADD WORKOUT
 
