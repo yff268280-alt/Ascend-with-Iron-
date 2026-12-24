@@ -1845,43 +1845,88 @@ async function syncWorkouts() {
 
       const userId = session.user.id;
 
-      // 1. Download this user's cloud workouts first.
+      // 1. Process deleted records first.
+      if (deletedIds.length > 0) {
+        const { error } = await supabase
+          .from('workouts')
+          .delete()
+          .eq('user_id', userId)
+          .in('local_id', deletedIds);
+
+        if (error) throw error;
+
+        const removedIds = new Set(deletedIds);
+
+        workouts = workouts.filter(
+          workout => !removedIds.has(workout.local_id)
+        );
+
+        deletedIds = [];
+        saveDeletedIds();
+        saveWorkouts();
+      }
+
+      // 2. Fetch existing cloud records.
       const { data: cloudWorkouts, error } = await supabase
         .from('workouts')
         .select('local_id,exercise,weight,reps,performed_at')
-        .eq('user_id', userId)
-        .order('performed_at', { ascending: false });
+        .eq('user_id', userId);
 
       if (error) throw error;
 
-      // 2. Rebuild local workouts using cloud data only.
-      const merged = new Map();
+      const cloudIds = new Set(
+        (cloudWorkouts || []).map(w => w.local_id)
+      );
 
-      (cloudWorkouts || []).forEach((workout) => {
-        if (!workout.local_id) return;
+      // 3. Find local records not uploaded yet.
+      const pendingWorkouts = workouts.filter(
+        workout =>
+          workout.local_id &&
+          !cloudIds.has(workout.local_id)
+      );
 
-        merged.set(workout.local_id, {
+      // 4. Upload missing records.
+      if (pendingWorkouts.length > 0) {
+        const rows = pendingWorkouts.map(workout => ({
+          user_id: userId,
           local_id: workout.local_id,
           exercise: workout.exercise,
           weight: Number(workout.weight) || 0,
           reps: Number(workout.reps) || 0,
-          date: workout.performed_at
-        });
-      });
+          performed_at: workout.date || new Date().toISOString()
+        }));
 
-      workouts = Array.from(merged.values());
+        const { error: uploadError } = await supabase
+          .from('workouts')
+          .insert(rows);
 
-      // 3. Clear old local deletion records.
-      deletedIds = [];
-      saveDeletedIds();
+        if (uploadError) throw uploadError;
+      }
 
-      // 4. Save the cloud state locally.
+      // 5. Download the complete cloud history.
+      const { data: finalWorkouts, error: finalError } =
+        await supabase
+          .from('workouts')
+          .select('local_id,exercise,weight,reps,performed_at')
+          .eq('user_id', userId)
+          .order('performed_at', { ascending: false });
+
+      if (finalError) throw finalError;
+
+      // 6. Rebuild local history from the complete cloud data.
+      workouts = (finalWorkouts || []).map(workout => ({
+        local_id: workout.local_id,
+        exercise: workout.exercise,
+        weight: Number(workout.weight) || 0,
+        reps: Number(workout.reps) || 0,
+        date: workout.performed_at
+      }));
+
       if (!saveWorkouts()) {
-        throw new Error('Could not save cloud workouts locally.');
+        throw new Error('Could not save workouts locally.');
       }
 
       render();
-
       msg('Cloud sync completed successfully.');
 
     } catch (error) {
