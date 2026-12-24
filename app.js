@@ -321,12 +321,20 @@ if (tabName === 'analytics') {
           </button>
 
           <button
-            type="button"
-            class="secondary"
-            data-action="delete"
-            data-id="${esc(workout.local_id)}">
-            Delete
-          </button>
+  type="button"
+  class="secondary"
+  data-action="log"
+  data-id="${esc(workout.local_id)}">
+  + Log New Performance
+</button>
+
+<button
+  type="button"
+  class="secondary"
+  data-action="delete"
+  data-id="${esc(workout.local_id)}">
+  Delete
+</button>
         </div>
 
       </div>
