@@ -1,4 +1,4 @@
-const CACHE_NAME = "awi-app-shell-v13";
+const CACHE_NAME = "awi-app-shell-v14";
 const SUPABASE_LIB = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
 const APP_SHELL = [
   SUPABASE_LIB,
@@ -13,7 +13,9 @@ const APP_SHELL = [
   "./chat.js",
   "./favicon-48.png",
   "./awi-icon-192.png",
-  "./awi-icon-512.png"
+  "./awi-icon-512.png",
+  "./awi-maskable-192.png",
+  "./awi-maskable-512.png"
 ];
 
 self.addEventListener("install", (event) => {

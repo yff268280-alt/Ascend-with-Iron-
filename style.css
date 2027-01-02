@@ -2122,3 +2122,11 @@ footer a { color: inherit; }
 #chatForm, #friendForm { display: flex; gap: 6px; }
 #chatForm input, #friendForm input { flex: 1; min-width: 0; }
 #chatForm button, #friendForm button { width: auto; }
+
+/* Installed app: behave like an app, not a web page */
+@media (display-mode: standalone) {
+  html, body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  body { -webkit-user-select: none; user-select: none; }
+  input, textarea, select, #chatMessages p { -webkit-user-select: text; user-select: text; }
+  a, button, img { -webkit-touch-callout: none; }
+}
